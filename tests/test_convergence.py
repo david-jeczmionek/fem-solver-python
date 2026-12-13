@@ -13,7 +13,8 @@ def test_cantilever_rates(element):
     h = [r["h"] for r in rows]
     p_energy, p_l2 = THEORETICAL[element]
     assert fit_rate(h, [r["energy_error_rel"] for r in rows]) == pytest.approx(p_energy, abs=0.15)
-    # L2 rate at least the theoretical one (T6 is super-convergent on this mesh)
+    # L2 rate no more than 0.25 below theory (T6 runs above theory over this
+    # pre-asymptotic range, see README)
     assert fit_rate(h, [r["l2_error_rel"] for r in rows]) > p_l2 - 0.25
 
 

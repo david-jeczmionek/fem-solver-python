@@ -6,7 +6,7 @@
     "machine": "arm64",
     "date": "2026-12-13"
   },
-  "seconds": 0.5005600840086117,
+  "seconds": 0.3753042910102522,
   "n_checks": 37,
   "checks": [
     {
@@ -358,7 +358,7 @@
       "passed": true
     },
     {
-      "case": "Plane-stress cantilever, fully clamped root",
+      "case": "Plane-stress cantilever, fully clamped root (reference: T-G support)",
       "quantity": "Q8 tip deflection [-]",
       "computed": 2.0669219021744243,
       "reference": 2.07,
@@ -370,7 +370,7 @@
       "passed": true
     },
     {
-      "case": "Plate with hole, W/a = 20, uniform tension",
+      "case": "Plate with hole, W/a = 20, uniform tension (reference: infinite plate)",
       "quantity": "Kt = sxx(0, a) / s0 [-]",
       "computed": 3.0220836397371293,
       "reference": 3.0,
@@ -382,7 +382,7 @@
       "passed": true
     },
     {
-      "case": "Plate with hole, W/a = 20, uniform tension",
+      "case": "Plate with hole, W/a = 20, uniform tension (reference: infinite plate)",
       "quantity": "syy(a, 0) / s0 [-]",
       "computed": -1.0173797741042632,
       "reference": -1.0,

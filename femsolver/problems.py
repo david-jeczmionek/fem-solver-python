@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .analytical import Kirsch, Lame, TimoshenkoCantilever
+from .elements.truss import Truss, TrussResult
 from .materials import Elastic2D, plane_strain, plane_stress
 from .mesh import Mesh, annulus_sector, plate_with_hole, rectangle
 from .solid2d import Solid2D, Solution
@@ -23,6 +24,37 @@ NU_REF = 0.3
 
 def _on(value: float, axis: int):
     return lambda x: np.isclose(x[:, axis], value, atol=1e-9 * max(1.0, abs(value)))
+
+
+# 4-panel Pratt truss: panel length, height [m] and load at each inner bottom joint [N].
+PRATT_PANEL, PRATT_HEIGHT, PRATT_LOAD = 3.0, 4.0, 10e3
+
+
+def pratt_truss() -> tuple[Truss, TrussResult]:
+    """Pratt truss pinned at L0, on a roller at L4, PRATT_LOAD down at L1, L2 and L3.
+
+    Nodes are L0..L4 (bottom chord, indices 0-4) then U1..U3 (top chord, 5-7).
+    The truss is statically determinate, so the member forces do not depend on
+    the section; E and A only set the size of the displacements.
+    """
+    a, h, P = PRATT_PANEL, PRATT_HEIGHT, PRATT_LOAD
+    nodes = np.array(
+        [[0, 0], [a, 0], [2 * a, 0], [3 * a, 0], [4 * a, 0], [a, h], [2 * a, h], [3 * a, h]],
+        dtype=float,
+    )
+    L0, L1, L2, L3, L4, U1, U2, U3 = range(8)
+    members = np.array(
+        [
+            [L0, L1], [L1, L2], [L2, L3], [L3, L4],  # bottom chord
+            [U1, U2], [U2, U3],  # top chord
+            [L0, U1], [U3, L4],  # end posts
+            [L1, U1], [L2, U2], [L3, U3],  # verticals
+            [U1, L2], [U3, L2],  # diagonals
+        ]
+    )
+    truss = Truss(nodes, members, E=200e9, A=1e-3)
+    res = truss.solve({L1: (0, -P), L2: (0, -P), L3: (0, -P)}, {L0: (True, True), L4: (False, True)})
+    return truss, res
 
 
 @dataclass

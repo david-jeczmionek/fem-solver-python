@@ -3,7 +3,7 @@
 Quarter model (symmetry on x = 0 and y = 0), Q8 elements, plane stress, uniform
 traction s0 on x = W. Outputs:
   * mesh convergence of Kt at W/a = 20;
-  * Kt for W/a = 5, 10, 20, 40 on a converged mesh (Kirsch: 3 for W/a -> inf);
+  * Kt for W/a = 5, 10, 20, 40 on the 48 x 80 mesh (Kirsch: 3 for W/a -> inf);
   * docs/images/plate_hole_stress.png (contour, ligament stress, Kt vs W/a).
 """
 

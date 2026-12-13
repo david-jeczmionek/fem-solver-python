@@ -1,0 +1,117 @@
+{
+  "environment": {
+    "python": "3.11.13",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "machine": "arm64",
+    "date": "2026-12-13"
+  },
+  "problem": "plane-stress cantilever, L/D = 8, parabolic end shear, every node on x = 0 fixed",
+  "relative_difference": "(tip deflection Timoshenko-Goodier - FE) / Timoshenko-Goodier",
+  "rows": {
+    "Q8": [
+      {
+        "element": "Q8",
+        "ny": 4,
+        "nx": 32,
+        "n_dofs": 914,
+        "tip_deflection": 2.0669219021744243,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0014870037804712824,
+        "seconds": 0.006396625001798384
+      },
+      {
+        "element": "Q8",
+        "ny": 8,
+        "nx": 64,
+        "n_dofs": 3362,
+        "tip_deflection": 2.0678214346952277,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0010524470071362887,
+        "seconds": 0.05022845799976494
+      },
+      {
+        "element": "Q8",
+        "ny": 16,
+        "nx": 128,
+        "n_dofs": 12866,
+        "tip_deflection": 2.0681563269409375,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.000890663313556667,
+        "seconds": 0.15532220801105723
+      },
+      {
+        "element": "Q8",
+        "ny": 32,
+        "nx": 256,
+        "n_dofs": 50306,
+        "tip_deflection": 2.0682843412205916,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0008288206663808063,
+        "seconds": 1.400774082998396
+      },
+      {
+        "element": "Q8",
+        "ny": 64,
+        "nx": 512,
+        "n_dofs": 198914,
+        "tip_deflection": 2.0683321693945396,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0008057152683382968,
+        "seconds": 21.078257707995363
+      }
+    ],
+    "T6": [
+      {
+        "element": "T6",
+        "ny": 4,
+        "nx": 32,
+        "n_dofs": 1170,
+        "tip_deflection": 2.0668791702207434,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0015076472363557628,
+        "seconds": 0.007908334009698592
+      },
+      {
+        "element": "T6",
+        "ny": 8,
+        "nx": 64,
+        "n_dofs": 4386,
+        "tip_deflection": 2.0678321599324447,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0010472657331184081,
+        "seconds": 0.028678625007160008
+      },
+      {
+        "element": "T6",
+        "ny": 16,
+        "nx": 128,
+        "n_dofs": 16962,
+        "tip_deflection": 2.068163495244164,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.0008872003651380406,
+        "seconds": 0.15448683300928678
+      },
+      {
+        "element": "T6",
+        "ny": 32,
+        "nx": 256,
+        "n_dofs": 66690,
+        "tip_deflection": 2.068287112333737,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.000827481964378093,
+        "seconds": 1.5088997080019908
+      },
+      {
+        "element": "T6",
+        "ny": 64,
+        "nx": 512,
+        "n_dofs": 264450,
+        "tip_deflection": 2.0683331076980394,
+        "tip_deflection_timoshenko_goodier": 2.07,
+        "relative_difference": 0.000805261981623424,
+        "seconds": 14.504073333999258
+      }
+    ]
+  }
+}

@@ -23,13 +23,16 @@ def main() -> None:
     write_json("validation.json", {"seconds": elapsed, "n_checks": len(rows), "checks": rows})
 
     lines = [
-        "| Case | Quantity | Mesh | FE | Exact | Error | Tolerance |",
+        "| Case | Quantity | Mesh | FE | Reference | Error | Tolerance |",
         "|---|---|---|---:|---:|---:|---:|",
     ]
     for c in checks:
         kind = "" if c.error_kind == "relative" else " (scaled)"
+        # Patch-test rows store the error itself (reference 0, scale 1): only the Error cell applies.
+        is_error_row = c.error_kind == "scaled" and c.reference == 0.0 and c.scale == 1.0
+        fe, ref = ("-", "-") if is_error_row else (f"{c.computed:.6g}", f"{c.reference:.6g}")
         lines.append(
-            f"| {c.case} | {c.quantity} | {c.mesh} | {c.computed:.6g} | {c.reference:.6g} | "
+            f"| {c.case} | {c.quantity} | {c.mesh} | {fe} | {ref} | "
             f"{c.error:.1e}{kind} | {_fmt_tol(c.tolerance)} |"
         )
     table = RESULTS / "validation_table.md"

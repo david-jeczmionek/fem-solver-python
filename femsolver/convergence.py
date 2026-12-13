@@ -90,3 +90,31 @@ def lame_study(element: str, n_list: list[int]) -> list[dict]:
             }
         )
     return rows
+
+
+def full_clamp_study(element: str, ny_list: list[int]) -> list[dict]:
+    """Tip deflection of the cantilever with every root node fixed, against Timoshenko-Goodier.
+
+    The fully clamped root has singular stresses at its two corners, so the
+    difference from the analytical tip deflection mixes the effect of the
+    support condition with discretisation error; refining separates the two.
+    """
+    rows = []
+    for ny in ny_list:
+        t0 = time.perf_counter()
+        pr = problems.cantilever(element, ny, clamp="full")
+        tip = problems.node_at(pr.mesh, (pr.exact.L, 0.0))
+        v, v_ref = float(pr.solution.displacement[tip, 1]), pr.exact.tip_deflection()
+        rows.append(
+            {
+                "element": element,
+                "ny": ny,
+                "nx": int(round(ny * pr.exact.L / pr.exact.D)),
+                "n_dofs": pr.model.n_dofs,
+                "tip_deflection": v,
+                "tip_deflection_timoshenko_goodier": v_ref,
+                "relative_difference": (v_ref - v) / v_ref,
+                "seconds": time.perf_counter() - t0,
+            }
+        )
+    return rows

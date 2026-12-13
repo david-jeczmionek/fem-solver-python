@@ -16,17 +16,6 @@ from femsolver import problems
 from femsolver.plotting import BLACK, BLUE, GREY, ORANGE, contour, plot_mesh
 
 
-def pratt():
-    a, h, P = 3.0, 4.0, 10e3
-    nodes = np.array([[0, 0], [a, 0], [2 * a, 0], [3 * a, 0], [4 * a, 0],
-                      [a, h], [2 * a, h], [3 * a, h]], float)
-    members = np.array([[0, 1], [1, 2], [2, 3], [3, 4], [5, 6], [6, 7], [0, 5], [7, 4],
-                        [1, 5], [2, 6], [3, 7], [5, 2], [7, 2]])
-    truss = fs.Truss(nodes, members, E=210e9, A=2.0e-3)
-    res = truss.solve({1: (0, -P), 2: (0, -P), 3: (0, -P)}, {0: (True, True), 4: (False, True)})
-    return truss, res
-
-
 def portal():
     """Fixed-base steel portal (IPE 300 everywhere), wind at eaves + roof load."""
     h, L, n = 4.0, 6.0, 8
@@ -41,7 +30,7 @@ def portal():
             groups.append(k)
     nodes = np.array(pts)
     frame = fs.Frame2D(nodes, np.array(members), E, A, I)
-    top_left, top_right, base_right = n, 2 * n, 3 * n
+    top_left, base_right = n, 3 * n
     w, H = 15e3, 20e3
     loads = [fs.DistributedLoad(e, (0.0, -w), axes="global") for e, g in enumerate(groups) if g == 1]
     res = frame.solve({top_left: (H, 0.0, 0.0)},
@@ -63,7 +52,7 @@ def portal():
 
 
 def main() -> None:
-    truss, tres = pratt()
+    truss, tres = problems.pratt_truss()
     frame, fres, finfo = portal()
     cant = problems.cantilever("Q8", 4)
     cu = cant.solution.displacement
@@ -71,7 +60,9 @@ def main() -> None:
 
     write_json("structures.json", {
         "pratt_truss": {
-            "panel_m": 3.0, "height_m": 4.0, "load_per_inner_joint_N": 10e3,
+            "panel_m": problems.PRATT_PANEL, "height_m": problems.PRATT_HEIGHT,
+            "load_per_inner_joint_N": problems.PRATT_LOAD,
+            "section": {"E_Pa": float(truss.E[0]), "A_m2": float(truss.A[0])},
             "member_forces_N": tres.axial_force.tolist(),
             "midspan_deflection_mm": 1e3 * float(tres.displacement[2, 1]),
         },
@@ -87,7 +78,7 @@ def main() -> None:
                             constrained_layout=True)
 
     ax = axs[0]
-    scale = 300.0
+    scale = 150.0
     X, U = truss.nodes, tres.displacement
     for (i, j), N in zip(truss.members, tres.axial_force):
         ax.plot(*X[[i, j]].T, color=GREY, lw=1.0, ls=":")

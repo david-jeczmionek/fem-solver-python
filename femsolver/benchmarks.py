@@ -61,25 +61,12 @@ class Check:
 # ----------------------------------------------------------------- trusses --
 def pratt_truss() -> list[Check]:
     """4-panel Pratt truss, loads P at the three inner bottom joints, method of joints."""
-    a, h, P = 3.0, 4.0, 10e3
+    a, h, P = problems.PRATT_PANEL, problems.PRATT_HEIGHT, problems.PRATT_LOAD
     d = np.hypot(a, h)
-    nodes = np.array(
-        [[0, 0], [a, 0], [2 * a, 0], [3 * a, 0], [4 * a, 0], [a, h], [2 * a, h], [3 * a, h]],
-        dtype=float,
-    )
-    L0, L1, L2, L3, L4, U1, U2, U3 = range(8)
-    members = np.array(
-        [
-            [L0, L1], [L1, L2], [L2, L3], [L3, L4],  # bottom chord
-            [U1, U2], [U2, U3],  # top chord
-            [L0, U1], [U3, L4],  # end posts
-            [L1, U1], [L2, U2], [L3, U3],  # verticals
-            [U1, L2], [U3, L2],  # diagonals
-        ]
-    )
-    truss = Truss(nodes, members, E=200e9, A=1e-3)
-    res = truss.solve({L1: (0, -P), L2: (0, -P), L3: (0, -P)}, {L0: (True, True), L4: (False, True)})
-    # Method of joints; joint order L0, L1, U1, L2 (symmetry gives the rest).
+    L0 = 0  # pinned support
+    _, res = problems.pratt_truss()
+    # Method of joints, member order of problems.pratt_truss; joints L0, L1, U1, L2
+    # in turn (symmetry gives the rest).
     exact = np.array(
         [
             1.5 * P * a / h, 1.5 * P * a / h, 1.5 * P * a / h, 1.5 * P * a / h,
@@ -278,7 +265,7 @@ def plane_stress_cantilever() -> list[Check]:
                          pr.exact.tip_deflection(), tol, mesh=f"{el} {int(ny * 8)}x{ny}"))
     pr = problems.cantilever("Q8", 4, clamp="full")
     tip = problems.node_at(pr.mesh, (pr.exact.L, 0.0))
-    out.append(Check("Plane-stress cantilever, fully clamped root",
+    out.append(Check("Plane-stress cantilever, fully clamped root (reference: T-G support)",
                      "Q8 tip deflection [-]", float(pr.solution.displacement[tip, 1]),
                      pr.exact.tip_deflection(), 2e-2, mesh="Q8 32x4"))
     return out
@@ -299,9 +286,9 @@ def plate_with_hole_kirsch() -> list[Check]:
     top = problems.node_at(pr.mesh, (0.0, 1.0))
     side = problems.node_at(pr.mesh, (1.0, 0.0))
     tag = f"Q8, {pr.mesh.n_cells} cells"
-    out.append(Check("Plate with hole, W/a = 20, uniform tension", "Kt = sxx(0, a) / s0 [-]",
+    out.append(Check("Plate with hole, W/a = 20, uniform tension (reference: infinite plate)", "Kt = sxx(0, a) / s0 [-]",
                      float(s[top, 0]), 3.0, 2e-2, mesh=tag))
-    out.append(Check("Plate with hole, W/a = 20, uniform tension", "syy(a, 0) / s0 [-]",
+    out.append(Check("Plate with hole, W/a = 20, uniform tension (reference: infinite plate)", "syy(a, 0) / s0 [-]",
                      float(s[side, 1]), -1.0, 3e-2, mesh=tag))
     pr = problems.kirsch_exact_traction("Q8", 16)
     top = problems.node_at(pr.mesh, (0.0, 1.0))

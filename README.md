@@ -4,38 +4,62 @@ A small linear-static finite element solver written from scratch in numpy and
 scipy.sparse: 2D and 3D pin-jointed trusses, 2D Euler-Bernoulli frames, and 2D
 linear elasticity (plane stress and plane strain) with T3, Q4, T6 and Q8
 elements. Every element family is checked against closed-form solutions with a
-stated tolerance (37 checks, all inside tolerance), and a mesh-convergence
-study recovers the theoretical convergence orders. `make all` reruns the tests,
-the validation table, the convergence study and all figures in about 100 s
-(Apple M3 Pro, 3 threads).
+stated tolerance (37 checks, all inside tolerance; 34 compare with the exact
+solution of the modelled problem, 3 with a related idealisation). A
+mesh-convergence study recovers the theoretical energy-norm orders on the
+cantilever and the Lame cylinder (1 for T3/Q4, 2 for T6/Q8); on the plate with
+a hole the rates are 0.96 and 1.9, still pre-asymptotic at the finest mesh.
+`make all` reruns the tests, the validation table, the convergence study and
+all figures in about 100 s (Apple M3 Pro, 3 threads).
 
 | Result | Value | Source |
 |---|---|---|
-| Analytical checks inside their tolerance | 37 / 37 | `results/validation.json` |
-| Trusses and frames (method of joints, PL^3/3EI, 5wL^4/384EI, wL^2/12, Pab^2/L^2) | relative error <= 3.5e-13 | `results/validation.json` |
-| Patch test, distorted 5-element patch, T3 / Q4 / T6 / Q8 | max stress error <= 6.6e-15 | `results/validation.json` |
+| Analytical checks inside their tolerance | 37 / 37 (34 against the exact solution of the modelled problem, 3 against a related idealisation) | `results/validation.json` |
+| Trusses and frames (method of joints, PL^3/3EI, 5wL^4/384EI, wL^2/12, Pab^2/L^2) | error <= 3.5e-13 (relative for beams and frames, scaled by the applied load for truss member forces) | `results/validation.json` |
+| Patch test, MacNeal-Harder distorted patch (5 quads, or 10 triangles from splitting them), T3 / Q4 / T6 / Q8 | max stress error <= 6.6e-15 | `results/validation.json` |
 | Energy-norm rate, cantilever, T3 / Q4 / T6 / Q8 (theory 1 / 1 / 2 / 2) | 0.995 / 0.999 / 1.986 / 2.000 | `results/convergence_cantilever.json` |
 | L2 displacement rate, cantilever, T3 / Q4 / T6 / Q8 (theory 2 / 2 / 3 / 3) | 1.991 / 1.999 / 3.521 / 3.028 | `results/convergence_cantilever.json` |
-| Kt of a plate with a hole, W/a = 40, Q8 (Kirsch: 3) | 3.0055 | `results/plate_with_hole.json` |
+| Kt of a plate with a hole, W/a = 40, Q8 48 x 80 (Kirsch: 3) | 3.006 | `results/plate_with_hole.json` |
 | Thick cylinder, plane strain, Q8 16x32: u_r(a) / hoop stress at a vs Lame | error 1.6e-7 / 1.0e-3 | `results/validation.json` |
 
 ## Figures
 
 ![Mesh convergence on the cantilever](docs/images/convergence_cantilever.png)
 
+*Relative energy-norm (left) and L2 displacement (right) error against element
+size for the plane-stress cantilever with the exact displacements prescribed on
+x = 0; rates fitted on the three finest meshes. `examples/convergence_study.py`.*
+
 ![Convergence on curved domains](docs/images/convergence_curved.png)
+
+*Relative energy-norm error on the plate with a hole loaded by Kirsch tractions
+(left) and on the plane-strain Lame cylinder (right).
+`examples/convergence_study.py`.*
 
 ![Plate with a hole](docs/images/plate_hole_stress.png)
 
+*Square plate with a hole in uniaxial tension, Q8 48 x 80 mesh: sxx near the
+hole at W/a = 20 (left), sxx along x = 0 for W/a = 20 and 5 against Kirsch
+(middle), Kt against W/a with Heywood's long-strip fit (right).
+`examples/plate_with_hole.py`.*
+
 ![Deformed shapes](docs/images/deformed_shapes.png)
+
+*Deformed shapes, displacements scaled: the Pratt truss of the validation table
+with its member forces, a fixed-base portal frame under an eave load and a roof
+UDL, and the Q8 32 x 4 cantilever coloured by von Mises stress. The portal
+frame is illustrative: its numbers in `results/structures.json` are not
+compared with an independent solution. `examples/structures.py`.*
 
 ## What the numbers say
 
 - **Trusses and frames are exact to round-off.** The Hermite cubics are the
   homogeneous solutions of EI v'''' = 0, so with consistent load vectors the
   nodal displacements and member end forces of an Euler-Bernoulli beam are
-  exact for any number of elements. The tests use tolerances of 1e-10; the
-  largest observed error is 3.5e-13 (inclined cantilever).
+  exact for any number of elements. The tests use tolerances of 1e-9 (member
+  forces, scaled by the applied load) and 1e-12 (reaction) for the trusses and
+  1e-10 (relative) for the beams; the largest observed error is 3.5e-13
+  (inclined cantilever).
 - **All four continuum elements pass the patch test** on the MacNeal-Harder
   distorted patch (errors at 1e-15 level), which together with the observed
   rates is the practical evidence that the formulation converges.
@@ -53,15 +77,17 @@ the validation table, the convergence study and all figures in about 100 s
   plate-with-hole benchmark they are 1.92 and 1.89 and the linear elements
   reach 0.96: the stress gradient at the hole keeps these meshes in the
   pre-asymptotic range up to the finest mesh tested (n = 32).
-- **Low-order elements are poor in bending.** T3 needs a 128 x 16 mesh to get
-  the cantilever tip deflection within 1.3 % and Q4 a 64 x 8 mesh for 0.75 %;
-  Q8 is within 1.5e-6 on 32 x 4. No locking-free variants (incompatible modes,
+- **Low-order elements are poor in bending.** On a 128 x 16 mesh T3 is still
+  1.3 % off the cantilever tip deflection, and Q4 on 64 x 8 is 0.75 % off; Q8
+  is within 1.5e-6 on 32 x 4. No locking-free variants (incompatible modes,
   selective integration) are implemented.
-- **Finite plates are not Kirsch plates.** For a square plate the mesh-converged
-  Kt is 3.360, 3.086, 3.022 and 3.006 for W/a = 5, 10, 20, 40. The mesh is not
-  the cause: at W/a = 20 refining from 3,058 to 185,730 dofs moves Kt from
-  3.0240 to 3.0213. The square plate stays above Heywood's long-strip fit
-  (3.140, 3.032, 3.008, 3.002) because its loaded edges are close to the hole.
+- **Finite plates are not Kirsch plates.** For a square plate on a 48 x 80 Q8
+  mesh (46,786 dofs) Kt is 3.360, 3.086, 3.022 and 3.006 for W/a = 5, 10, 20,
+  40. The mesh is not the cause of the excess over 3: at W/a = 20 refining from
+  3,058 to 185,730 dofs moves Kt from 3.0240 to 3.0213, and the 48 x 80 value
+  is 1.6e-4 above the finest one. The square plate stays above Heywood's
+  long-strip fit (3.140, 3.032, 3.008, 3.002) because its loaded edges are
+  close to the hole.
   With Kirsch tractions applied on the boundary instead, Q8 gives Kt = 3.0022
   at n = 32.
 - **Nodal stresses at boundaries are the weakest output.** At the inner wall of
@@ -104,9 +130,13 @@ the validation table, the convergence study and all figures in about 100 s
 `tests/test_validation.py` asserts every row below
 (`results/validation_table.md`, regenerated by `make validation`). "Scaled"
 errors are divided by a stated scale (the applied load for truss forces, 1 for
-the patch test) instead of by the reference value.
+the patch test) instead of by the reference value. The patch-test rows store
+the normalised error itself, so their FE and Reference cells are empty. Rows
+marked "(reference: ...)" compare with the solution of a related problem (the
+Timoshenko-Goodier support, an infinite plate), not of the modelled one; their
+tolerance is set to cover the known difference (see the notes below).
 
-| Case | Quantity | Mesh | FE | Exact | Error | Tolerance |
+| Case | Quantity | Mesh | FE | Reference | Error | Tolerance |
 |---|---|---|---:|---:|---:|---:|
 | Pratt truss (2D, determinate) | member forces, worst member #2 [N] | 13 bars | 11250 | 11250 | 1.8e-15 (scaled) | 1e-09 |
 | Pratt truss (2D, determinate) | vertical reaction at L0 [N] | 13 bars | 15000 | 15000 | 8.5e-16 | 1e-12 |
@@ -125,21 +155,21 @@ the patch test) instead of by the reference value.
 | Propped cantilever, UDL | prop reaction [N] | 2 beam elements | 3000 | 3000 | 0.0e+00 | 1e-10 |
 | Propped cantilever, UDL | fixed-end moment [N m] | 2 beam elements | 4000 | 4000 | 0.0e+00 | 1e-10 |
 | Cantilever inclined at 30 deg | deflection normal to axis [m] | 3 beam elements | 0.0267857 | 0.0267857 | 3.5e-13 | 1e-10 |
-| Patch test T3 | max stress error / max stress [-] | 10 cells | 1.5835e-15 | 0 | 1.6e-15 (scaled) | 1e-10 |
-| Patch test T3 | max nodal displacement error / max u [-] | 10 cells | 3.18883e-16 | 0 | 3.2e-16 (scaled) | 1e-10 |
-| Patch test Q4 | max stress error / max stress [-] | 5 cells | 1.21807e-15 | 0 | 1.2e-15 (scaled) | 1e-10 |
-| Patch test Q4 | max nodal displacement error / max u [-] | 5 cells | 1.59441e-16 | 0 | 1.6e-16 (scaled) | 1e-10 |
-| Patch test T6 | max stress error / max stress [-] | 10 cells | 6.5776e-15 | 0 | 6.6e-15 (scaled) | 1e-10 |
-| Patch test T6 | max nodal displacement error / max u [-] | 10 cells | 4.78324e-16 | 0 | 4.8e-16 (scaled) | 1e-10 |
-| Patch test Q8 | max stress error / max stress [-] | 5 cells | 6.5776e-15 | 0 | 6.6e-15 (scaled) | 1e-10 |
-| Patch test Q8 | max nodal displacement error / max u [-] | 5 cells | 5.58045e-16 | 0 | 5.6e-16 (scaled) | 1e-10 |
+| Patch test T3 | max stress error / max stress [-] | 10 cells | - | - | 1.6e-15 (scaled) | 1e-10 |
+| Patch test T3 | max nodal displacement error / max u [-] | 10 cells | - | - | 3.2e-16 (scaled) | 1e-10 |
+| Patch test Q4 | max stress error / max stress [-] | 5 cells | - | - | 1.2e-15 (scaled) | 1e-10 |
+| Patch test Q4 | max nodal displacement error / max u [-] | 5 cells | - | - | 1.6e-16 (scaled) | 1e-10 |
+| Patch test T6 | max stress error / max stress [-] | 10 cells | - | - | 6.6e-15 (scaled) | 1e-10 |
+| Patch test T6 | max nodal displacement error / max u [-] | 10 cells | - | - | 4.8e-16 (scaled) | 1e-10 |
+| Patch test Q8 | max stress error / max stress [-] | 5 cells | - | - | 6.6e-15 (scaled) | 1e-10 |
+| Patch test Q8 | max nodal displacement error / max u [-] | 5 cells | - | - | 5.6e-16 (scaled) | 1e-10 |
 | Plane-stress cantilever vs Timoshenko-Goodier | Q8 tip deflection [-] | Q8 32x4 | 2.07 | 2.07 | 1.5e-06 | 1e-04 |
 | Plane-stress cantilever vs Timoshenko-Goodier | T6 tip deflection [-] | T6 32x4 | 2.06998 | 2.07 | 1.0e-05 | 1e-04 |
 | Plane-stress cantilever vs Timoshenko-Goodier | Q4 tip deflection [-] | Q4 64x8 | 2.05458 | 2.07 | 7.5e-03 | 1.5e-02 |
 | Plane-stress cantilever vs Timoshenko-Goodier | T3 tip deflection [-] | T3 128x16 | 2.04277 | 2.07 | 1.3e-02 | 2e-02 |
-| Plane-stress cantilever, fully clamped root | Q8 tip deflection [-] | Q8 32x4 | 2.06692 | 2.07 | 1.5e-03 | 2e-02 |
-| Plate with hole, W/a = 20, uniform tension | Kt = sxx(0, a) / s0 [-] | Q8, 1920 cells | 3.02208 | 3 | 7.4e-03 | 2e-02 |
-| Plate with hole, W/a = 20, uniform tension | syy(a, 0) / s0 [-] | Q8, 1920 cells | -1.01738 | -1 | 1.7e-02 | 3e-02 |
+| Plane-stress cantilever, fully clamped root (reference: T-G support) | Q8 tip deflection [-] | Q8 32x4 | 2.06692 | 2.07 | 1.5e-03 | 2e-02 |
+| Plate with hole, W/a = 20, uniform tension (reference: infinite plate) | Kt = sxx(0, a) / s0 [-] | Q8, 1920 cells | 3.02208 | 3 | 7.4e-03 | 2e-02 |
+| Plate with hole, W/a = 20, uniform tension (reference: infinite plate) | syy(a, 0) / s0 [-] | Q8, 1920 cells | -1.01738 | -1 | 1.7e-02 | 3e-02 |
 | Plate with hole, Kirsch tractions on boundary | Kt = sxx(0, a) / s0 [-] | Q8, 512 cells | 3.00706 | 3 | 2.4e-03 | 5e-03 |
 | Thick cylinder (Lame), internal pressure | u_r at r = a [-] | Q8 16x32, plane strain | 0.00190667 | 0.00190667 | 1.6e-07 | 1e-04 |
 | Thick cylinder (Lame), internal pressure | u_r at r = b [-] | Q8 16x32, plane strain | 0.00121333 | 0.00121333 | 1.9e-07 | 1e-04 |
@@ -154,15 +184,20 @@ Notes on the set-ups:
 - Plane-stress cantilever: L/D = 8, parabolic end shear with resultant P.
   The analytical displacements are prescribed on x = 0 (the Timoshenko-Goodier
   support condition is a point constraint, so this is the consistent way to
-  make the elasticity solution the exact solution of the FE problem). The
-  fully clamped variant shows the engineering idealisation differs by 0.15 %.
+  make the elasticity solution the exact solution of the FE problem). With
+  every root node fixed instead (the usual engineering idealisation) the tip
+  deflection is 0.15 % below Timoshenko-Goodier on the 32 x 4 Q8 mesh of the
+  table and 0.08 % on 512 x 64; T6 gives 0.15 % and 0.08 % on the same meshes
+  (`results/cantilever_full_clamp.json`). The drop from 0.15 % to 0.08 % is
+  discretisation error from the singular stresses at the clamped corners, so
+  about 0.08 % is the effect of the support condition itself.
 - Plate with a hole: quarter model, symmetry on x = 0 and y = 0, uniform
   traction on x = W. The tolerance on Kt covers the finite-size effect
   quantified in `results/plate_with_hole.json`.
 - Thick cylinder: a = 1, b = 2, internal pressure, quarter model with
   symmetry, plane strain.
 
-Other tests (109 in total, `pytest -q` runs in a few seconds): quadrature
+Other tests (109 in total, `make test` runs them in a few seconds): quadrature
 exactness, shape-function partition of unity, Kronecker property and
 finite-difference derivatives, stiffness symmetry and exactly three zero
 eigenvalues per element, rigid-body motion stress-free, load resultants,
@@ -177,6 +212,7 @@ and convergence rates on small meshes.
 ```bash
 python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
+# (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
 make all          # tests + validation + convergence + plate + structures (about 100 s)
 make test         # pytest only
 ```
@@ -231,8 +267,9 @@ docs/images/           figures
   no second-order effects.
 - One element type per mesh; structured mapped meshes only (no unstructured
   mesher, no import of external meshes).
-- Direct sparse solve (SuperLU) only. The largest run here has 185,730 dofs
-  and takes about 32 s; much larger models would need an iterative solver.
+- Direct sparse solve (SuperLU) only. The largest runs here (185,730 to
+  264,450 dofs) take 15 to 21 s each; much larger models would need an
+  iterative solver.
 - Stress recovery is Gauss-point extrapolation plus averaging; no
   superconvergent patch recovery or error estimator for adaptivity.
 
@@ -245,9 +282,10 @@ solution implemented in `femsolver/analytical.py` or `femsolver/benchmarks.py`.
 - C. E. Augarde, A. J. Deeks. The use of Timoshenko's exact solution for a
   cantilever beam in adaptive analysis. *Finite Elements in Analysis and
   Design* 44 (2008) 595-601.
-- G. Kirsch. Die Theorie der Elastizitat und die Bedurfnisse der
-  Festigkeitslehre. *Zeitschrift des Vereines deutscher Ingenieure* 42 (1898).
-- G. Lame. *Lecons sur la theorie mathematique de l'elasticite des corps
+- G. Kirsch. Die Theorie der Elastizität und die Bedürfnisse der
+  Festigkeitslehre. *Zeitschrift des Vereines deutscher Ingenieure* 42 (1898)
+  797-807.
+- G. Lamé. *Leçons sur la théorie mathématique de l'élasticité des corps
   solides.* Paris, 1852.
 - J. R. Barber. *Elasticity*, 3rd ed. Springer, 2010 (Kirsch displacement field).
 - R. H. MacNeal, R. L. Harder. A proposed standard set of problems to test

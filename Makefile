@@ -1,5 +1,5 @@
 # One-command reproduction: tests, validation table, convergence study, figures.
-PYTHON ?= python3
+PYTHON ?= python3.11
 PY ?= .venv/bin/python
 export OMP_NUM_THREADS ?= 3
 export OPENBLAS_NUM_THREADS ?= 3
@@ -10,6 +10,7 @@ export MPLBACKEND ?= Agg
 all: test validation convergence plate structures
 
 install:
+	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "need Python >= 3.10, got " + sys.version.split()[0])'
 	$(PYTHON) -m venv .venv
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -e ".[dev]"

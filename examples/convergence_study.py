@@ -5,7 +5,12 @@ Problems with exact solutions:
   * plate with a hole loaded by Kirsch tractions, curved boundary + stress raiser;
   * plane-strain thick cylinder (Lame), curved boundaries.
 
-Writes results/convergence_*.json and docs/images/convergence_*.png.
+Also refines the fully clamped cantilever (not an exact-solution problem: the
+clamped corners are singular) to separate the effect of the support condition
+from mesh error.
+
+Writes results/convergence_*.json, results/cantilever_full_clamp.json and
+docs/images/convergence_*.png.
 """
 
 from __future__ import annotations
@@ -16,7 +21,14 @@ import numpy as np
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 from _common import save, write_json
 
-from femsolver.convergence import THEORETICAL, cantilever_study, fit_rate, kirsch_study, lame_study
+from femsolver.convergence import (
+    THEORETICAL,
+    cantilever_study,
+    fit_rate,
+    full_clamp_study,
+    kirsch_study,
+    lame_study,
+)
 from femsolver.plotting import BLUE, ORANGE
 
 ELEMENTS = ["T3", "Q4", "T6", "Q8"]
@@ -29,6 +41,7 @@ STYLE = {
 CANTILEVER_MESHES = {"T3": [2, 4, 8, 16, 32, 64], "Q4": [2, 4, 8, 16, 32, 64],
                      "T6": [1, 2, 4, 8, 16, 32], "Q8": [1, 2, 4, 8, 16, 32]}
 CURVED_MESHES = [2, 4, 8, 16, 32]
+FULL_CLAMP_MESHES = [4, 8, 16, 32, 64]  # ny; ny = 4 is the validation-table mesh
 N_FIT = 3  # rates are fitted on the three finest meshes
 
 
@@ -68,6 +81,15 @@ def main() -> None:
         "rate_fit": f"least squares on the {N_FIT} finest meshes",
         "rates": cant_rates, "rows": cant,
     })
+
+    clamp = {el: full_clamp_study(el, FULL_CLAMP_MESHES) for el in ("Q8", "T6")}
+    write_json("cantilever_full_clamp.json", {
+        "problem": "plane-stress cantilever, L/D = 8, parabolic end shear, every node on x = 0 fixed",
+        "relative_difference": "(tip deflection Timoshenko-Goodier - FE) / Timoshenko-Goodier",
+        "rows": clamp,
+    })
+    for el, rr in clamp.items():
+        print(f"full clamp {el}:", [f"{r['relative_difference']:.3e}" for r in rr])
 
     kir = {el: kirsch_study(el, CURVED_MESHES) for el in ELEMENTS}
     lam = {el: lame_study(el, CURVED_MESHES) for el in ELEMENTS}
