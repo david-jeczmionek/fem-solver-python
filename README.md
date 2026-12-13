@@ -108,8 +108,8 @@ the patch test) instead of by the reference value.
 
 | Case | Quantity | Mesh | FE | Exact | Error | Tolerance |
 |---|---|---|---:|---:|---:|---:|
-| Pratt truss (2D, determinate) | member forces, worst member #6 [N] | 13 bars | -18.75 | -18.75 | 1.8e-15 (scaled) | 1e-09 |
-| Pratt truss (2D, determinate) | vertical reaction at L0 [N] | 13 bars | 15 | 15 | 1.1e-15 | 1e-12 |
+| Pratt truss (2D, determinate) | member forces, worst member #2 [N] | 13 bars | 11250 | 11250 | 1.8e-15 (scaled) | 1e-09 |
+| Pratt truss (2D, determinate) | vertical reaction at L0 [N] | 13 bars | 15000 | 15000 | 8.5e-16 | 1e-12 |
 | Tripod (3D, determinate) | member forces, worst member #0 [N] | 3 bars | -1.49292 | -1.49292 | 1.4e-16 (scaled) | 1e-09 |
 | Cantilever, tip load | tip deflection [m] | 4 beam elements | 0.0267857 | 0.0267857 | 3.7e-14 | 1e-10 |
 | Cantilever, tip load | tip slope [rad] | 4 beam elements | 0.0133929 | 0.0133929 | 3.5e-14 | 1e-10 |
@@ -135,7 +135,7 @@ the patch test) instead of by the reference value.
 | Patch test Q8 | max nodal displacement error / max u [-] | 5 cells | 5.58045e-16 | 0 | 5.6e-16 (scaled) | 1e-10 |
 | Plane-stress cantilever vs Timoshenko-Goodier | Q8 tip deflection [-] | Q8 32x4 | 2.07 | 2.07 | 1.5e-06 | 1e-04 |
 | Plane-stress cantilever vs Timoshenko-Goodier | T6 tip deflection [-] | T6 32x4 | 2.06998 | 2.07 | 1.0e-05 | 1e-04 |
-| Plane-stress cantilever vs Timoshenko-Goodier | Q4 tip deflection [-] | Q4 64x8 | 2.05458 | 2.07 | 7.5e-03 | 1e-02 |
+| Plane-stress cantilever vs Timoshenko-Goodier | Q4 tip deflection [-] | Q4 64x8 | 2.05458 | 2.07 | 7.5e-03 | 1.5e-02 |
 | Plane-stress cantilever vs Timoshenko-Goodier | T3 tip deflection [-] | T3 128x16 | 2.04277 | 2.07 | 1.3e-02 | 2e-02 |
 | Plane-stress cantilever, fully clamped root | Q8 tip deflection [-] | Q8 32x4 | 2.06692 | 2.07 | 1.5e-03 | 2e-02 |
 | Plate with hole, W/a = 20, uniform tension | Kt = sxx(0, a) / s0 [-] | Q8, 1920 cells | 3.02208 | 3 | 7.4e-03 | 2e-02 |

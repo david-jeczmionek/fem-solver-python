@@ -231,11 +231,6 @@ class Solution:
     def von_mises_nodal(self) -> np.ndarray:
         return self.model.material.von_mises(self.nodal_stress())
 
-    def displacement_at(self, rule: Rule) -> tuple[np.ndarray, np.ndarray]:
-        g = geometry(self.model.mesh, rule)
-        ue = self.displacement[self.model.mesh.cells]  # (m, nen, 2)
-        return g.x, np.einsum("ga,mai->mgi", g.N, ue)
-
     # -------------------------------------------------------------- errors --
     def energy_error(
         self, exact_stress: Callable[[np.ndarray], np.ndarray], rule: Rule | None = None

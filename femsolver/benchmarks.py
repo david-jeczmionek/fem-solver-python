@@ -61,7 +61,7 @@ class Check:
 # ----------------------------------------------------------------- trusses --
 def pratt_truss() -> list[Check]:
     """4-panel Pratt truss, loads P at the three inner bottom joints, method of joints."""
-    a, h, P = 3.0, 4.0, 10.0
+    a, h, P = 3.0, 4.0, 10e3
     d = np.hypot(a, h)
     nodes = np.array(
         [[0, 0], [a, 0], [2 * a, 0], [3 * a, 0], [4 * a, 0], [a, h], [2 * a, h], [3 * a, h]],
@@ -273,7 +273,6 @@ def plane_stress_cantilever() -> list[Check]:
         pr = problems.cantilever(el, ny)
         L = pr.exact.L
         tip = problems.node_at(pr.mesh, (L, 0.0))
-        e, n = pr.solution.energy_error(pr.exact.stress)
         out.append(Check("Plane-stress cantilever vs Timoshenko-Goodier",
                          f"{el} tip deflection [-]", float(pr.solution.displacement[tip, 1]),
                          pr.exact.tip_deflection(), tol, mesh=f"{el} {int(ny * 8)}x{ny}"))

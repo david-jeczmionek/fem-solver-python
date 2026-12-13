@@ -3,8 +3,8 @@
 The transverse shape functions are the cubic Hermite polynomials. They are the
 exact homogeneous solutions of EI v'''' = 0, so with consistent load vectors
 (``int N^T q dx``, evaluated exactly here) the nodal displacements and the
-member end forces are exact for any polynomial distributed load or
-concentrated member load, whatever the number of elements. The validation
+member end forces are exact for the linearly varying distributed loads and
+concentrated member loads supported here, whatever the number of elements. The validation
 tests rely on that property and use tight tolerances.
 
 Sign conventions

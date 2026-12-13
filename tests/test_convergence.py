@@ -19,7 +19,7 @@ def test_cantilever_rates(element):
 
 @pytest.mark.parametrize("element", ["Q4", "Q8"])
 def test_curved_boundary_rates(element):
-    """Isoparametric Q8 keeps its order on the curved cylinder walls."""
+    """Q4 and isoparametric Q8 keep their energy-norm order on the curved cylinder walls."""
     rows = lame_study(element, [4, 8, 16])
     rate = fit_rate([r["h"] for r in rows], [r["energy_error_rel"] for r in rows])
     assert rate == pytest.approx(THEORETICAL[element][0], abs=0.15)

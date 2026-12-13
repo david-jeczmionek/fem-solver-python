@@ -6,31 +6,31 @@
     "machine": "arm64",
     "date": "2026-12-13"
   },
-  "seconds": 0.8755814589967486,
+  "seconds": 0.5005600840086117,
   "n_checks": 37,
   "checks": [
     {
       "case": "Pratt truss (2D, determinate)",
-      "quantity": "member forces, worst member #6 [N]",
-      "computed": -18.750000000000018,
-      "reference": -18.75,
+      "quantity": "member forces, worst member #2 [N]",
+      "computed": 11250.000000000018,
+      "reference": 11250.0,
       "tolerance": 1e-09,
       "error_kind": "scaled",
-      "scale": 10.0,
+      "scale": 10000.0,
       "mesh": "13 bars",
-      "error": 1.7763568394002505e-15,
+      "error": 1.8189894035458565e-15,
       "passed": true
     },
     {
       "case": "Pratt truss (2D, determinate)",
       "quantity": "vertical reaction at L0 [N]",
-      "computed": 15.000000000000016,
-      "reference": 15.0,
+      "computed": 15000.000000000013,
+      "reference": 15000.0,
       "tolerance": 1e-12,
       "error_kind": "relative",
       "scale": null,
       "mesh": "13 bars",
-      "error": 1.0658141036401502e-15,
+      "error": 8.48861721654733e-16,
       "passed": true
     },
     {

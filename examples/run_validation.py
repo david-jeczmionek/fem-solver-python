@@ -9,6 +9,12 @@ from _common import RESULTS, ROOT, write_json
 from femsolver import benchmarks
 
 
+def _fmt_tol(t: float) -> str:
+    """One significant digit when that is exact (1e-10), two otherwise (1.5e-02)."""
+    short = f"{t:.0e}"
+    return short if float(short) == t else f"{t:.1e}"
+
+
 def main() -> None:
     t0 = time.perf_counter()
     checks = benchmarks.run_all()
@@ -24,7 +30,7 @@ def main() -> None:
         kind = "" if c.error_kind == "relative" else " (scaled)"
         lines.append(
             f"| {c.case} | {c.quantity} | {c.mesh} | {c.computed:.6g} | {c.reference:.6g} | "
-            f"{c.error:.1e}{kind} | {c.tolerance:.0e} |"
+            f"{c.error:.1e}{kind} | {_fmt_tol(c.tolerance)} |"
         )
     table = RESULTS / "validation_table.md"
     table.write_text("\n".join(lines) + "\n")
