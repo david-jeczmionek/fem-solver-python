@@ -1,0 +1,87 @@
+{
+  "environment": {
+    "python": "3.11.13",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "machine": "arm64",
+    "date": "2026-12-13"
+  },
+  "problem": "square plate 2W x 2W, central hole radius a, uniform tension s0 along x, plane stress, quarter model with symmetry, Q8",
+  "kt_definition": "nodal-averaged sxx at (0, a) divided by s0",
+  "kirsch_infinite_plate": {
+    "kt": 3.0,
+    "syy_at_a0": -1.0
+  },
+  "mesh_convergence_W20": [
+    {
+      "n_arc": 12,
+      "n_radial": 20,
+      "n_cells": 480,
+      "n_dofs": 3058,
+      "kt": 3.024017272397401,
+      "syy_at_a0": -1.0187128640594578,
+      "seconds": 0.09839358300087042
+    },
+    {
+      "n_arc": 24,
+      "n_radial": 40,
+      "n_cells": 1920,
+      "n_dofs": 11874,
+      "kt": 3.0220836397371293,
+      "syy_at_a0": -1.0173797741042632,
+      "seconds": 0.5389090419921558
+    },
+    {
+      "n_arc": 48,
+      "n_radial": 80,
+      "n_cells": 7680,
+      "n_dofs": 46786,
+      "kt": 3.02150586229369,
+      "syy_at_a0": -1.0169623899132498,
+      "seconds": 4.765780374989845
+    },
+    {
+      "n_arc": 96,
+      "n_radial": 160,
+      "n_cells": 30720,
+      "n_dofs": 185730,
+      "kt": 3.0213482318126546,
+      "syy_at_a0": -1.0168463015006977,
+      "seconds": 31.94761479200679
+    }
+  ],
+  "width_sweep": [
+    {
+      "W_over_a": 5.0,
+      "kt": 3.3603557416557575,
+      "syy_at_a0": -1.2902790706756715,
+      "kt_heywood_long_strip": 3.1399999999999997,
+      "n_dofs": 46786
+    },
+    {
+      "W_over_a": 10.0,
+      "kt": 3.0863035305511697,
+      "syy_at_a0": -1.0683927728119829,
+      "kt_heywood_long_strip": 3.0322222222222224,
+      "n_dofs": 46786
+    },
+    {
+      "W_over_a": 20.0,
+      "kt": 3.02150586229369,
+      "syy_at_a0": -1.0169623899132498,
+      "kt_heywood_long_strip": 3.0077631578947366,
+      "n_dofs": 46786
+    },
+    {
+      "W_over_a": 40.0,
+      "kt": 3.005520631192892,
+      "syy_at_a0": -1.004341580910975,
+      "kt_heywood_long_strip": 3.001907051282051,
+      "n_dofs": 46786
+    }
+  ],
+  "width_sweep_mesh": {
+    "n_arc": 48,
+    "n_radial": 80
+  }
+}

@@ -1,0 +1,139 @@
+"""Set-ups of the 2D reference problems used by the tests, examples and convergence study.
+
+Keeping them here means the README numbers, the figures and the pytest
+assertions all come from one definition of each problem.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from .analytical import Kirsch, Lame, TimoshenkoCantilever
+from .materials import Elastic2D, plane_strain, plane_stress
+from .mesh import Mesh, annulus_sector, plate_with_hole, rectangle
+from .solid2d import Solid2D, Solution
+from .solver import Dirichlet
+
+# Dimensionless reference data: only ratios matter for the comparisons.
+E_REF = 1000.0
+NU_REF = 0.3
+
+
+def _on(value: float, axis: int):
+    return lambda x: np.isclose(x[:, axis], value, atol=1e-9 * max(1.0, abs(value)))
+
+
+@dataclass
+class Problem:
+    mesh: Mesh
+    model: Solid2D
+    solution: Solution
+    exact: object
+
+
+def cantilever(
+    element: str,
+    ny: int,
+    L: float = 8.0,
+    D: float = 1.0,
+    P: float = 1.0,
+    material: Elastic2D | None = None,
+    clamp: str = "exact",
+) -> Problem:
+    """Plane-stress cantilever with parabolic end shear (Timoshenko & Goodier).
+
+    ``clamp='exact'`` prescribes the analytical displacements on x = 0, which
+    makes the FE problem have the elasticity solution as its exact solution
+    (used for convergence rates). ``clamp='full'`` fixes every root node, the
+    usual engineering idealisation, which differs from the analytical support
+    condition near the root only.
+    """
+    mat = material or plane_stress(E_REF, NU_REF)
+    ex = TimoshenkoCantilever(P, L, D, mat)
+    nx = int(round(ny * L / D))
+    mesh = rectangle(L, D, nx, ny, element, origin=(0.0, -0.5 * D))
+    model = Solid2D(mesh, mat)
+    f = model.traction_load(mesh.edges_where(_on(L, 0)), model.stress_traction(ex.stress))
+    root = mesh.nodes_where(_on(0.0, 0))
+    bc = Dirichlet()
+    if clamp == "exact":
+        u0 = ex.displacement(mesh.nodes[root])
+        bc.add(model.dofs(root, "x"), u0[:, 0]).add(model.dofs(root, "y"), u0[:, 1])
+    elif clamp == "full":
+        bc.add(model.dofs(root, "x")).add(model.dofs(root, "y"))
+    else:
+        raise ValueError("clamp must be 'exact' or 'full'")
+    return Problem(mesh, model, model.solve(f, bc), ex)
+
+
+def _symmetry_bc(model: Solid2D) -> Dirichlet:
+    mesh = model.mesh
+    bc = Dirichlet()
+    bc.add(model.dofs(mesh.nodes_where(_on(0.0, 0)), "x"))
+    bc.add(model.dofs(mesh.nodes_where(_on(0.0, 1)), "y"))
+    return bc
+
+
+def kirsch_exact_traction(
+    element: str, n: int, a: float = 1.0, b: float = 5.0, radial_ratio: float = 4.0
+) -> Problem:
+    """Quarter plate [0, b]^2 with a hole; Kirsch tractions on the outer edges.
+
+    Applying the infinite-plate tractions on a finite boundary makes Kirsch's
+    field the exact solution of the discrete problem's continuum counterpart,
+    so the error can be measured without any finite-width effect.
+    """
+    mat = plane_stress(E_REF, NU_REF)
+    ex = Kirsch(1.0, a, mat)
+    mesh = plate_with_hole(a, b, n_arc=n, n_radial=n, element=element, radial_ratio=radial_ratio)
+    model = Solid2D(mesh, mat)
+    outer = mesh.edges_where(lambda x: np.isclose(x[:, 0], b) | np.isclose(x[:, 1], b))
+    f = model.traction_load(outer, model.stress_traction(ex.stress))
+    return Problem(mesh, model, model.solve(f, _symmetry_bc(model)), ex)
+
+
+def plate_uniform_tension(
+    element: str,
+    n_arc: int,
+    n_radial: int,
+    a: float = 1.0,
+    half_width: float = 10.0,
+    s0: float = 1.0,
+    radial_ratio: float | None = None,
+) -> Problem:
+    """Finite square plate (side 2W) with a central hole under uniform remote tension s0 along x.
+
+    The physical problem: Kirsch's value Kt = 3 is approached as a/W -> 0.
+    """
+    mat = plane_stress(E_REF, NU_REF)
+    ex = Kirsch(s0, a, mat)
+    W = half_width
+    mesh = plate_with_hole(
+        a, W, n_arc=n_arc, n_radial=n_radial, element=element, radial_ratio=radial_ratio
+    )
+    model = Solid2D(mesh, mat)
+    f = model.traction_load(mesh.edges_where(_on(W, 0)), (s0, 0.0))
+    return Problem(mesh, model, model.solve(f, _symmetry_bc(model)), ex)
+
+
+def thick_cylinder(
+    element: str, n_r: int, n_theta: int, a: float = 1.0, b: float = 2.0, p: float = 1.0
+) -> Problem:
+    """Quarter of a plane-strain thick-walled cylinder under internal pressure (Lame)."""
+    mat = plane_strain(E_REF, NU_REF)
+    ex = Lame(p, a, b, mat)
+    mesh = annulus_sector(a, b, n_r, n_theta, element)
+    model = Solid2D(mesh, mat)
+    inner = mesh.edges_where(lambda x: np.isclose(np.hypot(x[:, 0], x[:, 1]), a))
+    f = model.pressure_load(inner, p)
+    return Problem(mesh, model, model.solve(f, _symmetry_bc(model)), ex)
+
+
+def node_at(mesh: Mesh, point: tuple[float, float], tol: float = 1e-8) -> int:
+    d = np.linalg.norm(mesh.nodes - np.asarray(point), axis=1)
+    i = int(np.argmin(d))
+    if d[i] > tol:
+        raise ValueError(f"no node at {point}")
+    return i

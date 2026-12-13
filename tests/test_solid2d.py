@@ -1,0 +1,113 @@
+import numpy as np
+import pytest
+
+import femsolver as fs
+from femsolver import mesh as fm
+
+ELEMS = ["T3", "Q4", "T6", "Q8"]
+MAT = fs.plane_stress(200e3, 0.3, thickness=2.0)
+
+
+@pytest.mark.parametrize("el", ELEMS)
+def test_element_stiffness_symmetric_with_three_rigid_modes(el):
+    m = fm.patch_mesh(el)
+    ke = fs.Solid2D(m, MAT).element_stiffness()
+    for k in ke:
+        assert np.allclose(k, k.T, rtol=1e-12, atol=1e-9 * np.abs(k).max())
+        w = np.linalg.eigvalsh(k)
+        n_zero = np.sum(np.abs(w) < 1e-9 * w.max())
+        assert n_zero == 3  # two translations + one rotation, no spurious modes
+        assert w.min() > -1e-9 * w.max()
+
+
+@pytest.mark.parametrize("el", ELEMS)
+def test_rigid_body_motion_is_stress_free(el):
+    m = fm.patch_mesh(el)
+    model = fs.Solid2D(m, MAT)
+    th = 1e-3
+    u = np.column_stack([0.1 - th * m.nodes[:, 1], -0.2 + th * m.nodes[:, 0]])
+    sol = fs.Solution(model, u.ravel(), np.zeros(model.n_dofs), np.zeros(model.n_dofs))
+    _, s = sol.gauss_stress()
+    assert np.abs(s).max() < 1e-9 * MAT.E * th
+    assert np.abs(model.stiffness() @ u.ravel()).max() < 1e-9 * MAT.E
+
+
+@pytest.mark.parametrize("el", ELEMS)
+def test_traction_and_body_force_resultants(el):
+    m = fm.plate_with_hole(1.0, 3.0, n_arc=4, n_radial=4, element=el)
+    model = fs.Solid2D(m, MAT)
+    right = m.edges_where(lambda x: np.isclose(x[:, 0], 3.0))
+    f = model.traction_load(right, lambda x, n: np.column_stack([x[:, 1], np.zeros(len(x))]))
+    # int_0^3 y dy * thickness
+    assert f[0::2].sum() == pytest.approx(4.5 * MAT.thickness, rel=1e-12)
+    fb = model.body_force_load((0.0, -9.81))
+    area = 9.0 - np.pi / 4
+    tol = 1e-2 if m.element.order == 1 else 1e-5
+    assert fb[1::2].sum() == pytest.approx(-9.81 * area * MAT.thickness, rel=tol)
+
+
+def test_pressure_acts_along_inward_normal():
+    m = fm.annulus_sector(1.0, 2.0, 2, 8, "Q8")
+    model = fs.Solid2D(m, MAT)
+    inner = m.edges_where(lambda x: np.isclose(np.hypot(x[:, 0], x[:, 1]), 1.0))
+    f = model.pressure_load(inner, 1.0).reshape(-1, 2)
+    # pressure inside a quarter ring pushes outwards: resultant (1, 1) * a * t
+    assert f.sum(axis=0) == pytest.approx([MAT.thickness, MAT.thickness], rel=1e-6)
+
+
+@pytest.mark.parametrize("el", ELEMS)
+def test_reactions_balance_applied_loads(el):
+    m = fm.rectangle(4.0, 1.0, 8, 2, el)
+    model = fs.Solid2D(m, MAT)
+    f = model.traction_load(m.edges_where(lambda x: np.isclose(x[:, 0], 4.0)), (0.0, -3.0))
+    f += model.body_force_load((0.0, -1.0))
+    root = m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0))
+    bc = fs.Dirichlet().add(model.dofs(root, "x")).add(model.dofs(root, "y"))
+    sol = model.solve(f, bc)
+    total = f.reshape(-1, 2).sum(axis=0) + sol.reactions.sum(axis=0)
+    assert np.allclose(total, 0.0, atol=1e-9)
+    # moment equilibrium about the origin
+    r = sol.reactions + f.reshape(-1, 2)
+    mz = np.sum(m.nodes[:, 0] * r[:, 1] - m.nodes[:, 1] * r[:, 0])
+    assert abs(mz) < 1e-9
+    assert sol.strain_energy > 0
+
+
+def test_plane_strain_equals_plane_stress_with_modified_constants():
+    E, nu = 100.0, 0.3
+    ps = fs.plane_strain(E, nu)
+    eq = fs.plane_stress(E / (1 - nu**2), nu / (1 - nu))
+    assert np.allclose(ps.D, eq.D)
+    s = np.array([[1.0, 2.0, 0.5]])
+    assert ps.sigma_zz(s)[0] == pytest.approx(0.9)
+    assert ps.von_mises(s)[0] > 0
+
+
+def test_von_mises_uniaxial_and_shear():
+    mat = fs.plane_stress(1.0, 0.3)
+    assert mat.von_mises(np.array([2.0, 0.0, 0.0])) == pytest.approx(2.0)
+    assert mat.von_mises(np.array([0.0, 0.0, 1.0])) == pytest.approx(np.sqrt(3.0))
+
+
+def test_unsupported_model_raises():
+    m = fm.rectangle(1.0, 1.0, 2, 2, "Q4")
+    model = fs.Solid2D(m, MAT)
+    bc = fs.Dirichlet().add(model.dofs([0], "x"))  # only one dof fixed: mechanism
+    with pytest.raises(fs.SingularStiffnessError):
+        model.solve(np.ones(model.n_dofs), bc)
+
+
+def test_conflicting_dirichlet_values_raise():
+    bc = fs.Dirichlet().add([1, 2], 0.0)
+    bc.add([2], 0.0)
+    with pytest.raises(ValueError):
+        bc.add([1], 1.0)
+
+
+def test_nodal_stress_of_uniform_field_is_exact():
+    m = fm.plate_with_hole(1.0, 3.0, n_arc=4, n_radial=4, element="Q8")
+    model = fs.Solid2D(m, MAT)
+    eps = np.array([1e-4, -3e-5, 2e-5])
+    u = np.column_stack([eps[0] * m.nodes[:, 0] + eps[2] * m.nodes[:, 1], eps[1] * m.nodes[:, 1]])
+    sol = fs.Solution(model, u.ravel(), np.zeros(model.n_dofs), np.zeros(model.n_dofs))
+    assert np.allclose(sol.nodal_stress(), MAT.D @ eps, rtol=1e-10, atol=1e-10)

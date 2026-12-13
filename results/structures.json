@@ -1,0 +1,58 @@
+{
+  "environment": {
+    "python": "3.11.13",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "machine": "arm64",
+    "date": "2026-12-13"
+  },
+  "pratt_truss": {
+    "panel_m": 3.0,
+    "height_m": 4.0,
+    "load_per_inner_joint_N": 10000.0,
+    "member_forces_N": [
+      11250.000000000004,
+      11250.000000000004,
+      11250.00000000001,
+      11249.999999999998,
+      -14999.99999999999,
+      -14999.99999999999,
+      -18749.999999999996,
+      -18750.0,
+      10000.000000000004,
+      0.0,
+      9999.999999999998,
+      6249.999999999996,
+      6249.999999999994
+    ],
+    "midspan_deflection_mm": -0.6532738095238093
+  },
+  "portal_frame": {
+    "geometry": {
+      "height_m": 4.0,
+      "span_m": 6.0,
+      "elements_per_member": 8,
+      "section": "IPE 300: A = 53.8 cm^2, I = 8356 cm^4",
+      "E_Pa": 210000000000.0
+    },
+    "loads": {
+      "horizontal_at_left_eave_N": 20000.0,
+      "roof_udl_N_per_m": 15000.0
+    },
+    "eave_sway_mm": 4.932950858730756,
+    "midspan_deflection_mm": -5.954623419941355,
+    "base_moment_left_Nm": 7393.537925527383,
+    "base_moment_right_Nm": 40650.57993506128,
+    "max_sagging_beam_moment_Nm": 34791.8130934365,
+    "max_hogging_beam_moment_Nm": -49629.3494716202,
+    "sum_reactions_N": [
+      -20000.00000000343,
+      90000.00000000013
+    ]
+  },
+  "plane_stress_cantilever_Q8_32x4": {
+    "tip_deflection": 2.0699969427729203,
+    "tip_deflection_exact": 2.07,
+    "max_von_mises_nodal": 47.99419795726057
+  }
+}
