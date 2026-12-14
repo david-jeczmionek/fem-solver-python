@@ -55,5 +55,8 @@ def test_absolute_error_matches_committed_result():
     stored = json.loads((Path(__file__).parents[1] / "results" / "convergence_cantilever.json").read_text())
     row = next(r for r in stored["rows"]["Q8"] if r["ny"] == 4)
     new = cantilever_study("Q8", [4])[0]
-    assert new["energy_error_rel"] == pytest.approx(row["energy_error_rel"], rel=1e-6)
-    assert new["l2_error_rel"] == pytest.approx(row["l2_error_rel"], rel=1e-6)
+    # The error norms are about 3e-6, so solver round-off, which differs between BLAS builds
+    # (the committed values come from an Arm Mac, CI runs on x86), moves them in the 6th digit;
+    # rel=1e-4 still pins their magnitude.
+    assert new["energy_error_rel"] == pytest.approx(row["energy_error_rel"], rel=1e-4)
+    assert new["l2_error_rel"] == pytest.approx(row["l2_error_rel"], rel=1e-4)
