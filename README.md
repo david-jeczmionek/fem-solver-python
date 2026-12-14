@@ -76,17 +76,31 @@ Notes:
 
 ## Quick start
 
+Needs Python 3.11 or newer (`python3 --version`; many systems still ship an older `python3`), about
+200 MB of disk for the virtual environment, no GPU, no credentials and no downloads besides the pip
+packages. Tested on macOS (Apple M3 Pro) and in CI on Ubuntu.
+
 ```bash
 git clone https://github.com/david-jeczmionek/fem-solver-python.git
 cd fem-solver-python
 python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 # (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
-make all          # tests + verification + convergence + plate + structures (about 3 minutes)
+make all          # tests + verification + convergence + plate + structures (about 2.5 minutes)
 make test         # pytest only (133 tests, about 3 to 5 s warm)
 ```
 
 Rerunning rewrites the timing fields in `results/*.json`; all other values are reproduced.
+
+**Reproducing the results** (times measured on an Apple M3 Pro with 3 threads):
+
+| Result | Command | Writes | Time |
+|---|---|---|---|
+| 46 / 46 closed-form checks, truss, beam and patch-test errors | `make validation` | `results/validation.json` | about 1 s |
+| Convergence rates (cantilever, Lamé, Kirsch), locking and clamping studies, convergence figures | `make convergence` | `results/convergence_*.json`, `results/locking.json`, `results/cantilever_full_clamp.json`, `docs/images/convergence_*.png` | about 100 s |
+| Stress concentration factor of the plate with a hole, stress figure | `make plate` | `results/plate_with_hole.json`, `docs/images/plate_hole_stress.png` | about 35 s |
+| Truss and frame examples, deformed-shape figure | `make structures` | `results/structures.json`, `docs/images/deformed_shapes.png` | about 1 s |
+| Everything above plus the test suite | `make all` | all of the above | about 2.5 min |
 
 ```python
 import numpy as np
