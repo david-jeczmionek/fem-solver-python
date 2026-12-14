@@ -115,6 +115,12 @@ class Frame2D:
     def __init__(self, nodes, members, E, A, I):
         self.nodes = np.asarray(nodes, dtype=float)
         self.members = np.asarray(members, dtype=np.int64)
+        if self.nodes.ndim != 2 or self.nodes.shape[1] != 2:
+            raise ValueError("frame nodes must have shape (n, 2)")
+        if self.members.ndim != 2 or self.members.shape[1] != 2:
+            raise ValueError("members must have shape (m, 2)")
+        if self.members.min() < 0 or self.members.max() >= len(self.nodes):
+            raise ValueError("member refers to a node that does not exist")
         m = self.members.shape[0]
         self.E = np.broadcast_to(np.asarray(E, dtype=float), (m,)).copy()
         self.A = np.broadcast_to(np.asarray(A, dtype=float), (m,)).copy()
@@ -192,6 +198,9 @@ class Frame2D:
         ``nodal_loads``: {node: (Fx, Fy, Mz)}; ``supports``: {node: (fix_u, fix_v, fix_theta)};
         ``settlements``: optional prescribed values {node: (u, v, theta)} at fixed dofs.
         """
+        for ld in member_loads:
+            if not 0 <= ld.member < len(self.members):
+                raise IndexError(f"member load refers to member {ld.member}, which does not exist")
         F = np.zeros(self.n_dofs)
         for node, vec in nodal_loads.items():
             F[3 * node : 3 * node + 3] += np.asarray(vec, dtype=float)
@@ -204,10 +213,16 @@ class Frame2D:
         bc = Dirichlet()
         settlements = settlements or {}
         for node, flags in supports.items():
+            if len(flags) != 3:
+                raise ValueError(f"support at node {node} needs 3 flags (u, v, theta)")
             vals = settlements.get(node, (0.0, 0.0, 0.0))
             for k, fixed in enumerate(flags):
                 if fixed:
                     bc.add(3 * node + k, vals[k])
+        for node, vals in settlements.items():
+            flags = tuple(supports.get(node, (False,) * 3))
+            if any(v != 0.0 and not fixed for v, fixed in zip(vals, flags)):
+                raise ValueError(f"settlement at node {node} on a dof that is not fixed")
         u, r = solve_linear(self.stiffness(), F, bc)
         end = np.stack(
             [self.k_local(e) @ self.T(e) @ u[dofs[e]] - f_eq_local[e] for e in range(len(self.members))]
@@ -217,6 +232,8 @@ class Frame2D:
     # -------------------------------------------------------- post-process --
     def internal_forces(self, res: FrameResult, e: int, n: int = 101) -> dict[str, np.ndarray]:
         """Axial force N (tension +), shear V = dM/dx and sagging moment M along member e."""
+        if not 0 <= e < len(self.members):
+            raise IndexError(f"member {e} does not exist")
         L = self.length[e]
         x = np.linspace(0.0, L, n)
         N1, V1, M1 = res.end_forces[e, :3]
@@ -246,7 +263,12 @@ class Frame2D:
         return {"x": x, "N": N, "V": V, "M": M}
 
     def deflected_shape(self, res: FrameResult, e: int, n: int = 21, scale: float = 1.0) -> np.ndarray:
-        """Global coordinates of the displaced member axis (Hermite interpolation of nodal dofs)."""
+        """Global coordinates of the displaced member axis (Hermite interpolation of nodal dofs).
+
+        Exact at the nodes only: the particular solution of a member load is not
+        added, so with few elements per loaded member the curve between nodes is
+        approximate. ``internal_forces`` does include member loads.
+        """
         L = self.length[e]
         ue = res.displacement[self.members[e]].ravel()
         ul = self.T(e) @ ue

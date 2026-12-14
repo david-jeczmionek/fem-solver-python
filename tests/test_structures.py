@@ -84,7 +84,7 @@ def test_internal_moment_diagram_matches_end_forces():
     assert np.allclose(dM[mask][2:-2], V[mask][2:-2], atol=1e-2)
 
 
-def test_axial_member_load_and_settlement():
+def test_support_settlement_gives_axial_force():
     L, EA = 2.0, 100.0
     fr = fs.Frame2D([[0, 0], [L, 0]], [[0, 1]], EA, 1.0, 1.0)
     res = fr.solve({}, {0: (True, True, True), 1: (True, True, True)},
@@ -106,3 +106,66 @@ def test_portal_frame_global_equilibrium():
     m_react = np.sum(np.array(nodes)[:, 0] * res.reactions[:, 1] - np.array(nodes)[:, 1] * res.reactions[:, 0])
     m_applied = -4.0 * h - 10.0 * L * L / 2
     assert m_react + Mz + m_applied == pytest.approx(0.0, abs=1e-8)
+
+
+def test_uniform_axial_member_load_on_fixed_bar():
+    L, EA, q = 2.0, 100.0, 3.0
+    fr = fs.Frame2D([[0, 0], [L, 0]], [[0, 1]], EA, 1.0, 1.0)
+    res = fr.solve({}, {0: (True, True, True)}, [fs.DistributedLoad(0, (q, 0.0), axes="local")])
+    d = res.internal_forces(0, 21)
+    assert res.displacement[1, 0] == pytest.approx(q * L**2 / (2 * EA), rel=1e-10)
+    assert np.allclose(d["N"], q * (L - d["x"]), atol=1e-10)
+
+
+def test_vertical_member_global_and_local_loads_agree():
+    fr = fs.Frame2D([[0, 0], [0, 3]], [[0, 1]], 1e3, 1.0, 0.1)
+    sup = {0: (True, True, True)}
+    # local y of a member pointing along +y is global -x
+    r_loc = fr.solve({}, sup, [fs.DistributedLoad(0, (0.0, 2.0), axes="local")])
+    r_glo = fr.solve({}, sup, [fs.DistributedLoad(0, (-2.0, 0.0), axes="global")])
+    assert np.allclose(r_loc.displacement, r_glo.displacement)
+
+
+def test_trapezoid_load_end_shear_and_moment_from_statics():
+    L, w0, w1 = 3.0, 2.0, 5.0
+    fr = fs.Frame2D([[0, 0], [L, 0]], [[0, 1]], 1e3, 1.0, 0.1)
+    res = fr.solve({}, {0: (True, True, True)}, [fs.DistributedLoad(0, (0.0, -w0), (0.0, -w1))])
+    d = res.internal_forces(0, 31)
+    # the root section carries the whole load; V = dM/dx, hogging moment is negative
+    assert d["V"][0] == pytest.approx((w0 + w1) * L / 2)
+    assert d["M"][0] == pytest.approx(-(w0 * L**2 / 2 + (w1 - w0) * L**2 / 3))
+
+
+def test_axial_point_load_makes_normal_force_jump():
+    L, P = 4.0, 6.0
+    fr = fs.Frame2D([[0, 0], [L, 0]], [[0, 1]], 1e3, 1.0, 0.1)
+    res = fr.solve({}, {0: (True, True, True)}, [fs.PointLoad(0, 1.0, (P, 0.0))])
+    d = res.internal_forces(0, 41)
+    assert np.allclose(d["N"][d["x"] < 1.0], P)
+    assert np.allclose(d["N"][d["x"] > 1.0], 0.0, atol=1e-12)
+
+
+def test_frame_rejects_bad_input():
+    with pytest.raises(ValueError):
+        fs.Frame2D([[0, 0, 0], [1, 0, 0]], [[0, 1]], 1.0, 1.0, 1.0)
+    with pytest.raises(ValueError):
+        fs.Frame2D([[0, 0], [1, 0]], [[0, 2]], 1.0, 1.0, 1.0)
+    fr = fs.Frame2D([[0, 0], [1, 0]], [[0, 1]], 1.0, 1.0, 1.0)
+    with pytest.raises(ValueError):
+        fr.solve({}, {0: (True, True)})
+    with pytest.raises(ValueError):
+        fr.solve({}, {0: (True, True, True)}, settlements={1: (0.1, 0.0, 0.0)})
+    with pytest.raises(IndexError):
+        fr.solve({}, {0: (True, True, True)}, [fs.DistributedLoad(-1, (0.0, 1.0))])
+
+
+def test_truss_rejects_load_vector_of_wrong_shape():
+    tr = fs.Truss([[0, 0], [1, 0], [0, 1]], [[0, 1], [1, 2], [2, 0]], 1.0, 1.0)
+    with pytest.raises(ValueError):
+        tr.solve(np.array([0.0, -1.0]), {0: (True, True), 1: (False, True)})
+
+
+def test_roller_only_truss_under_vertical_load_raises():
+    tr = fs.Truss([[0, 0], [2, 0], [1, 1]], [[0, 1], [1, 2], [2, 0]], 1.0, 1.0)
+    with pytest.raises(fs.SingularStiffnessError):
+        tr.solve({2: (0.0, -1.0)}, {0: (False, True), 1: (False, True)})

@@ -28,9 +28,11 @@ class TimoshenkoCantilever:
     """Cantilever 0 <= x <= L, -D/2 <= y <= D/2 (unit thickness), clamped at x = 0,
     loaded at x = L by a parabolic shear traction with resultant P in +y.
 
-    Timoshenko & Goodier (1970), Theory of Elasticity, written in the form of
-    Augarde & Deeks (2008). The displacement field fixes rigid-body
-    motion by u = v = 0 and dv/dx = 0 at (0, 0); finite element benchmarks
+    Timoshenko & Goodier (1970), Theory of Elasticity, as used for finite
+    element benchmarks by Augarde & Deeks (2008). The displacement field fixes
+    rigid-body motion by u = v = 0 at (0, 0) and u = 0 at (0, +-D/2). The centre
+    line then has a non-zero slope P (4 + 5 nu) D^2 / (24 E I) at the root,
+    which is the shear term in the tip deflection. Finite element benchmarks
     prescribe this exact field on the whole edge x = 0.
     """
 

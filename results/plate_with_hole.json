@@ -4,7 +4,7 @@
     "numpy": "2.4.6",
     "scipy": "1.17.1",
     "machine": "arm64",
-    "date": "2026-12-13"
+    "date": "2026-12-14"
   },
   "problem": "square plate 2W x 2W, central hole radius a, uniform tension s0 along x, plane stress, quarter model with symmetry, Q8",
   "kt_definition": "nodal-averaged sxx at (0, a) divided by s0",
@@ -20,7 +20,7 @@
       "n_dofs": 3058,
       "kt": 3.024017272397401,
       "syy_at_a0": -1.0187128640594578,
-      "seconds": 0.05115429100987967
+      "seconds": 0.03941549999581184
     },
     {
       "n_arc": 24,
@@ -29,7 +29,7 @@
       "n_dofs": 11874,
       "kt": 3.0220836397371293,
       "syy_at_a0": -1.0173797741042632,
-      "seconds": 0.25862687500193715
+      "seconds": 0.22818054098752327
     },
     {
       "n_arc": 48,
@@ -38,7 +38,7 @@
       "n_dofs": 46786,
       "kt": 3.02150586229369,
       "syy_at_a0": -1.0169623899132498,
-      "seconds": 2.6614011250057956
+      "seconds": 2.4829199999949196
     },
     {
       "n_arc": 96,
@@ -47,7 +47,7 @@
       "n_dofs": 185730,
       "kt": 3.0213482318126546,
       "syy_at_a0": -1.0168463015006977,
-      "seconds": 16.931101791997207
+      "seconds": 16.11535345799348
     }
   ],
   "width_sweep": [
@@ -82,6 +82,35 @@
   ],
   "width_sweep_mesh": {
     "n_arc": 48,
-    "n_radial": 80
+    "n_radial": 80,
+    "note": "elements per block along the arc and radially; two blocks"
+  },
+  "strip_sweep": [
+    {
+      "W_over_a": 5.0,
+      "kt": 3.152577186703129,
+      "syy_at_a0": -1.1188916590814635,
+      "kt_heywood_long_strip": 3.1399999999999997,
+      "n_dofs": 46786
+    },
+    {
+      "W_over_a": 10.0,
+      "kt": 3.036134546728512,
+      "syy_at_a0": -1.0307234256156992,
+      "kt_heywood_long_strip": 3.0322222222222224,
+      "n_dofs": 46786
+    },
+    {
+      "W_over_a": 20.0,
+      "kt": 3.00891269594055,
+      "syy_at_a0": -1.007764824328577,
+      "kt_heywood_long_strip": 3.0077631578947366,
+      "n_dofs": 46786
+    }
+  ],
+  "strip_sweep_note": "plate 2W wide and 6W long (loaded half-length 3W), same mesh",
+  "w20_mesh_difference": {
+    "kt_48x80_minus_96x160": 0.00015763048103556443,
+    "kt_24x40_minus_96x160": 0.0007354079244747957
   }
 }

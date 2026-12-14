@@ -74,8 +74,9 @@ def main() -> None:
         },
     })
 
-    fig, axs = plt.subplots(1, 3, figsize=(16, 4.6), gridspec_kw={"width_ratios": [1.25, 0.9, 1.5]},
-                            constrained_layout=True)
+    fig = plt.figure(figsize=(11, 7.4), constrained_layout=True)
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.62])
+    axs = [fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, :])]
 
     ax = axs[0]
     scale = 150.0
@@ -86,7 +87,7 @@ def main() -> None:
         ax.plot(*(X[[i, j]] + scale * U[[i, j]]).T, color=col, lw=2.2)
         mid = X[[i, j]].mean(axis=0) + scale * U[[i, j]].mean(axis=0)
         label = "0" if abs(N) < 1e-6 else f"{N / 1e3:+.2f}"
-        ax.text(*mid, label, fontsize=7.5, ha="center", va="center",
+        ax.text(*mid, label, fontsize=9, ha="center", va="center",
                 bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
     for k in (1, 2, 3):
         p0 = X[k] + scale * U[k]
@@ -95,12 +96,12 @@ def main() -> None:
                        Line2D([], [], color=ORANGE, lw=2.2, label="compression"),
                        Line2D([], [], color=BLACK, lw=2.2, label="zero force"),
                        Line2D([], [], color=GREY, ls=":", label="undeformed")],
-              loc="upper right", ncol=2)
+              loc="upper center", ncol=4, fontsize=8.5)
     ax.set_aspect("equal")
-    ax.set_ylim(-1.4, 6.4)
+    ax.set_ylim(-1.2, 5.2)
     ax.set_xlabel("x [m]")
     ax.set_ylabel("y [m]")
-    ax.set_title(f"Pratt truss, 3 x 10 kN: member forces [kN], displacements x{scale:g}")
+    ax.set_title(f"Pratt truss, 3 x 10 kN: member forces [kN],\ndisplacements x{scale:g}")
 
     ax = axs[1]
     scale = 100.0
@@ -131,9 +132,10 @@ def main() -> None:
     ax.set_aspect("equal")
     ax.set_xlabel("x / D [-]")
     ax.set_ylabel("y / D [-]")
-    ax.set_title("Plane-stress cantilever (Q8, 32 x 4): von Mises on the deformed mesh,\n"
-                 f"displacements x{scale:g}, tip deflection {cu[tip, 1]:.4f} "
-                 f"(exact {cant.exact.tip_deflection():.4f})")
+    ax.set_title("Plane-stress cantilever (Q8, 32 x 4), tip load P in +y, exact displacements "
+                 "prescribed at the root:\n"
+                 f"von Mises on the deformed mesh (displacements x{scale:g}), L = 8, D = 1, E = 1000, tip deflection "
+                 f"{cu[tip, 1]:.4f} (exact {cant.exact.tip_deflection():.4f})")
     cb = fig.colorbar(cs, ax=ax, orientation="horizontal", shrink=0.7, pad=0.02, aspect=40)
     cb.set_label(r"von Mises stress $\sigma_{vM}$ / (P / D) [-]")
     fig.suptitle("Deformed shapes")

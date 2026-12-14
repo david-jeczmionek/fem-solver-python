@@ -83,7 +83,10 @@ class Truss:
             for node, vec in loads.items():
                 F[node] += np.asarray(vec, dtype=float)
         else:
-            F[:] = np.asarray(loads, dtype=float)
+            loads = np.asarray(loads, dtype=float)
+            if loads.shape != F.shape:
+                raise ValueError(f"loads must have shape {F.shape}, got {loads.shape}")
+            F[:] = loads
         bc = Dirichlet()
         for node, flags in supports.items():
             flags = tuple(flags)

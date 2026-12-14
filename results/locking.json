@@ -1,0 +1,259 @@
+{
+  "environment": {
+    "python": "3.11.13",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "machine": "arm64",
+    "date": "2026-12-14"
+  },
+  "aspect_ratio_cantilever": {
+    "description": "2 elements through the depth; tip deflection / exact (elasticity solution prescribed at the root)",
+    "rows": {
+      "T3": [
+        {
+          "element": "T3",
+          "ny": 2,
+          "nx": 16,
+          "aspect_ratio": 1,
+          "tip_over_exact": 0.5436629296915221
+        },
+        {
+          "element": "T3",
+          "ny": 2,
+          "nx": 8,
+          "aspect_ratio": 2,
+          "tip_over_exact": 0.375710458969608
+        },
+        {
+          "element": "T3",
+          "ny": 2,
+          "nx": 4,
+          "aspect_ratio": 4,
+          "tip_over_exact": 0.17191011427825642
+        },
+        {
+          "element": "T3",
+          "ny": 2,
+          "nx": 2,
+          "aspect_ratio": 8,
+          "tip_over_exact": 0.0592949996137125
+        }
+      ],
+      "Q4": [
+        {
+          "element": "Q4",
+          "ny": 2,
+          "nx": 16,
+          "aspect_ratio": 1,
+          "tip_over_exact": 0.8931745989414994
+        },
+        {
+          "element": "Q4",
+          "ny": 2,
+          "nx": 8,
+          "aspect_ratio": 2,
+          "tip_over_exact": 0.7117857635082339
+        },
+        {
+          "element": "Q4",
+          "ny": 2,
+          "nx": 4,
+          "aspect_ratio": 4,
+          "tip_over_exact": 0.39435894899354773
+        },
+        {
+          "element": "Q4",
+          "ny": 2,
+          "nx": 2,
+          "aspect_ratio": 8,
+          "tip_over_exact": 0.14329952218960276
+        }
+      ],
+      "T6": [
+        {
+          "element": "T6",
+          "ny": 2,
+          "nx": 16,
+          "aspect_ratio": 1,
+          "tip_over_exact": 0.9998732101865964
+        },
+        {
+          "element": "T6",
+          "ny": 2,
+          "nx": 8,
+          "aspect_ratio": 2,
+          "tip_over_exact": 0.9992526586166632
+        },
+        {
+          "element": "T6",
+          "ny": 2,
+          "nx": 4,
+          "aspect_ratio": 4,
+          "tip_over_exact": 0.993634463301297
+        },
+        {
+          "element": "T6",
+          "ny": 2,
+          "nx": 2,
+          "aspect_ratio": 8,
+          "tip_over_exact": 0.9558729449174416
+        }
+      ],
+      "Q8": [
+        {
+          "element": "Q8",
+          "ny": 2,
+          "nx": 16,
+          "aspect_ratio": 1,
+          "tip_over_exact": 0.9999805760022196
+        },
+        {
+          "element": "Q8",
+          "ny": 2,
+          "nx": 8,
+          "aspect_ratio": 2,
+          "tip_over_exact": 0.9997430004962412
+        },
+        {
+          "element": "Q8",
+          "ny": 2,
+          "nx": 4,
+          "aspect_ratio": 4,
+          "tip_over_exact": 0.9966070047445432
+        },
+        {
+          "element": "Q8",
+          "ny": 2,
+          "nx": 2,
+          "aspect_ratio": 8,
+          "tip_over_exact": 0.9675123142489546
+        }
+      ]
+    }
+  },
+  "incompressibility_cylinder": {
+    "description": "plane-strain Lam\u00e9 cylinder, 16 x 32 cells, relative error of u_r(a)",
+    "rows": {
+      "T3": [
+        {
+          "element": "T3",
+          "nu": 0.3,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.008132939923680143
+        },
+        {
+          "element": "T3",
+          "nu": 0.49,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.08843624160018296
+        },
+        {
+          "element": "T3",
+          "nu": 0.499,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.3733183861994952
+        },
+        {
+          "element": "T3",
+          "nu": 0.4999,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.6346568128166645
+        }
+      ],
+      "Q4": [
+        {
+          "element": "Q4",
+          "nu": 0.3,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.0008280505193006811
+        },
+        {
+          "element": "Q4",
+          "nu": 0.49,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.01039552792640992
+        },
+        {
+          "element": "Q4",
+          "nu": 0.499,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.092465091693954
+        },
+        {
+          "element": "Q4",
+          "nu": 0.4999,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.503890226070292
+        }
+      ],
+      "T6": [
+        {
+          "element": "T6",
+          "nu": 0.3,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 1.682039508132667e-05
+        },
+        {
+          "element": "T6",
+          "nu": 0.49,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 9.491332506898923e-05
+        },
+        {
+          "element": "T6",
+          "nu": 0.499,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.0002531802943796502
+        },
+        {
+          "element": "T6",
+          "nu": 0.4999,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.0004107693230402336
+        }
+      ],
+      "Q8": [
+        {
+          "element": "Q8",
+          "nu": 0.3,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 1.638713410578911e-07
+        },
+        {
+          "element": "Q8",
+          "nu": 0.49,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 4.113992816194655e-06
+        },
+        {
+          "element": "Q8",
+          "nu": 0.499,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 4.149085562478185e-05
+        },
+        {
+          "element": "Q8",
+          "nu": 0.4999,
+          "n_r": 16,
+          "n_theta": 32,
+          "u_r_a_rel_error": 0.00041488530419672123
+        }
+      ]
+    }
+  }
+}

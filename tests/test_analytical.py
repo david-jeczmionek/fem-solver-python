@@ -80,3 +80,10 @@ def test_lame_is_consistent(plane):
     _check_field(sol, mat, pts, scale=1.0)
     assert sol.radial_stress(1.0) == pytest.approx(-1.0)
     assert sol.radial_stress(2.0) == pytest.approx(0.0, abs=1e-14)
+
+
+def test_heywood_fit_values():
+    from femsolver.analytical import heywood_kt_gross
+
+    assert heywood_kt_gross(0.0) == pytest.approx(3.0)
+    assert heywood_kt_gross(0.1) == pytest.approx((2.0 + 0.9**3) / 0.9)

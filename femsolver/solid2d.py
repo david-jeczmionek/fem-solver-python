@@ -89,12 +89,22 @@ class Solid2D:
 
     def __init__(self, mesh: Mesh, material: Elastic2D):
         self.mesh = mesh
-        self.material = material
+        self._K: sp.csr_matrix | None = None
+        self._material = material
         nen = mesh.element.n_nodes
         self.cell_dofs = np.empty((mesh.n_cells, 2 * nen), dtype=np.int64)
         self.cell_dofs[:, 0::2] = 2 * mesh.cells
         self.cell_dofs[:, 1::2] = 2 * mesh.cells + 1
-        self._K: sp.csr_matrix | None = None
+
+    @property
+    def material(self) -> Elastic2D:
+        return self._material
+
+    @material.setter
+    def material(self, value: Elastic2D) -> None:
+        # The cached stiffness belongs to the old material.
+        self._material = value
+        self._K = None
 
     @property
     def n_dofs(self) -> int:
@@ -213,7 +223,7 @@ class Solution:
         return g.x, eps @ self.model.material.D.T
 
     def gauss_stress(self) -> tuple[np.ndarray, np.ndarray]:
-        """Stresses at the stiffness integration points, the most accurate sampling points."""
+        """Stresses at the stiffness integration points."""
         return self.stress_at(self.model.mesh.element.stiffness_rule)
 
     def nodal_stress(self) -> np.ndarray:

@@ -111,3 +111,44 @@ def test_nodal_stress_of_uniform_field_is_exact():
     u = np.column_stack([eps[0] * m.nodes[:, 0] + eps[2] * m.nodes[:, 1], eps[1] * m.nodes[:, 1]])
     sol = fs.Solution(model, u.ravel(), np.zeros(model.n_dofs), np.zeros(model.n_dofs))
     assert np.allclose(sol.nodal_stress(), MAT.D @ eps, rtol=1e-10, atol=1e-10)
+
+
+@pytest.mark.parametrize("el", ["Q4", "Q8"])
+def test_free_body_with_balanced_tractions_raises(el):
+    """Only u_x is fixed, so rigid y-translation is free; an x-load does not excite it."""
+    m = fm.rectangle(4.0, 1.0, 8, 2, el)
+    model = fs.Solid2D(m, MAT)
+    f = model.traction_load(m.edges_where(lambda x: np.isclose(x[:, 0], 4.0)), (1.0, 0.0))
+    bc = fs.Dirichlet().add(model.dofs(m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0)), "x"))
+    with pytest.raises(fs.SingularStiffnessError):
+        model.solve(f, bc)
+
+
+@pytest.mark.parametrize("thickness", [1.0, 2.5])
+def test_uniform_bar_displacement_energy_and_norms(thickness):
+    E, nu = 1000.0, 0.3
+    mat = fs.plane_stress(E, nu, thickness=thickness)
+    m = fm.rectangle(2.0, 1.0, 4, 2, "Q4")
+    model = fs.Solid2D(m, mat)
+    f = model.traction_load(m.edges_where(lambda x: np.isclose(x[:, 0], 2.0)), (1.0, 0.0))
+    bc = fs.Dirichlet().add(model.dofs(m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0)), "x"))
+    bc.add(model.dofs([0], "y"))
+    sol = model.solve(f, bc)
+    assert sol.displacement[:, 0].max() == pytest.approx(2.0 / E, rel=1e-10)
+    assert sol.strain_energy == pytest.approx(0.5 * (2.0 * 1.0 * thickness) / E, rel=1e-10)
+    stress = lambda x: np.tile([1.0, 0.0, 0.0], (len(x), 1))  # noqa: E731
+    disp = lambda x: np.column_stack([x[:, 0] / E, -nu * x[:, 1] / E])  # noqa: E731
+    e, ref = sol.energy_error(stress)
+    assert e < 1e-10 * ref
+    assert ref**2 == pytest.approx(2.0 * sol.strain_energy, rel=1e-10)
+    l2, l2ref = sol.l2_error(disp)
+    # closed form: int (x/E)^2 + (nu y/E)^2 over [0,2] x [-0, 1]
+    assert l2ref**2 == pytest.approx((8.0 / 3.0 + nu**2 * 2.0 / 3.0) / E**2, rel=1e-10)
+
+
+def test_material_change_invalidates_cached_stiffness():
+    m = fm.rectangle(1.0, 1.0, 2, 2, "Q4")
+    model = fs.Solid2D(m, fs.plane_stress(1000.0, 0.3))
+    k1 = model.stiffness().diagonal().copy()
+    model.material = fs.plane_stress(2000.0, 0.3)
+    assert model.stiffness().diagonal() == pytest.approx(2.0 * k1)

@@ -7,7 +7,7 @@ name = "femsolver"
 version = "0.1.0"
 description = "Small, tested linear-static finite element solver (trusses, 2D frames, 2D elasticity) in numpy + scipy.sparse"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "David Jeczmionek" }]
 dependencies = ["numpy>=2.0", "scipy>=1.13"]

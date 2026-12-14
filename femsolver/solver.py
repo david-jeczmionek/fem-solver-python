@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import MatrixRankWarning, spsolve
+from scipy.sparse.linalg import splu
 
 
 class SingularStiffnessError(RuntimeError):
@@ -86,26 +84,30 @@ def solve_linear(
     if free.size:
         Kff = K[free][:, free].tocsc()
         rhs = f[free] - K[free][:, fixed] @ u[fixed]
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", MatrixRankWarning)
-            try:
-                uf = spsolve(Kff, rhs)
-            except (MatrixRankWarning, RuntimeError) as exc:
-                raise SingularStiffnessError(
-                    "stiffness matrix is singular: the structure is a mechanism or under-supported"
-                ) from exc
-        uf = np.atleast_1d(uf)
+        msg = "stiffness matrix is singular: the structure is a mechanism or under-supported"
+        try:
+            lu = splu(Kff)
+            uf = lu.solve(rhs)
+        except RuntimeError as exc:  # exactly singular factorisation
+            raise SingularStiffnessError(msg) from exc
         if not np.all(np.isfinite(uf)):
-            raise SingularStiffnessError(
-                "stiffness matrix is singular: the structure is a mechanism or under-supported"
-            )
+            raise SingularStiffnessError(msg)
         # A near-singular K_ff (e.g. a hinged 4-bar truss) can factorise without
-        # a rank warning but give a residual far above round-off.
+        # an error but give a residual far above round-off.
         res = Kff @ uf - rhs
         scale = max(np.linalg.norm(rhs), 1e-300)
         if np.linalg.norm(res) > 1e-6 * scale:
             raise SingularStiffnessError(
                 "stiffness matrix is numerically singular (large solve residual)"
+            )
+        # A load that does not excite a rigid-body mode gives a consistent
+        # right-hand side, so the residual above cannot see the mode. Solving
+        # with a random vector r as the exact solution (rhs = K r) can: for a
+        # non-singular K_ff the solve returns r, for a singular one it does not.
+        r = np.random.default_rng(0).standard_normal(Kff.shape[0])
+        if np.linalg.norm(lu.solve(Kff @ r) - r) > 1e-6 * np.linalg.norm(r):
+            raise SingularStiffnessError(
+                "stiffness matrix is singular: a rigid-body mode is not restrained"
             )
         u[free] = uf
     reactions = K @ u - f

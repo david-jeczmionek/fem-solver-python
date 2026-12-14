@@ -3,7 +3,9 @@
 Quarter model (symmetry on x = 0 and y = 0), Q8 elements, plane stress, uniform
 traction s0 on x = W. Outputs:
   * mesh convergence of Kt at W/a = 20;
-  * Kt for W/a = 5, 10, 20, 40 on the 48 x 80 mesh (Kirsch: 3 for W/a -> inf);
+  * Kt for W/a = 5, 10, 20, 40 on the 48 x 80 mesh (Kirsch: 3 for W/a -> inf), for the
+    square plate and for a strip three times as long as it is wide (loaded
+    half-length 3W), which isolates the effect of the short loaded length;
   * docs/images/plate_hole_stress.png (contour, ligament stress, Kt vs W/a).
 """
 
@@ -54,6 +56,15 @@ def main() -> None:
         keep[W] = pr
         print(f"W/a={W:g}: Kt = {kt:.5f}")
 
+    strip = []
+    for W in WIDTHS[:3]:
+        pr = problems.plate_uniform_tension("Q8", *FINAL, half_width=W, half_length=3 * W)
+        kt, syy = kt_of(pr)
+        strip.append({"W_over_a": W, "kt": kt, "syy_at_a0": syy,
+                      "kt_heywood_long_strip": heywood_kt_gross(1.0 / W),
+                      "n_dofs": pr.model.n_dofs})
+        print(f"strip W/a={W:g}: Kt = {kt:.5f}")
+
     write_json("plate_with_hole.json", {
         "problem": "square plate 2W x 2W, central hole radius a, uniform tension s0 along x, "
                    "plane stress, quarter model with symmetry, Q8",
@@ -61,24 +72,32 @@ def main() -> None:
         "kirsch_infinite_plate": {"kt": 3.0, "syy_at_a0": -1.0},
         "mesh_convergence_W20": conv,
         "width_sweep": sweep,
-        "width_sweep_mesh": {"n_arc": FINAL[0], "n_radial": FINAL[1]},
+        "width_sweep_mesh": {"n_arc": FINAL[0], "n_radial": FINAL[1],
+                             "note": "elements per block along the arc and radially; two blocks"},
+        "strip_sweep": strip,
+        "strip_sweep_note": "plate 2W wide and 6W long (loaded half-length 3W), same mesh",
+        "w20_mesh_difference": {
+            "kt_48x80_minus_96x160": conv[2]["kt"] - conv[3]["kt"],
+            "kt_24x40_minus_96x160": conv[1]["kt"] - conv[3]["kt"],
+        },
     })
 
     # ------------------------------------------------------------- figure --
-    fig, axs = plt.subplots(1, 3, figsize=(15, 4.5), constrained_layout=True)
+    fig, axs = plt.subplots(1, 3, figsize=(11.5, 4.2), constrained_layout=True)
     pr = keep[20.0]
     s = pr.solution.nodal_stress()
     ax = axs[0]
-    cs = contour(ax, pr.mesh, s[:, 0], levels=np.linspace(-1.0, 3.0, 21), extend="both")
+    cs = contour(ax, pr.mesh, s[:, 0], levels=np.linspace(-0.2, 3.0, 17), extend="max")
     ax.set_xlim(0, 4)
     ax.set_ylim(0, 4)
     ax.set_aspect("equal")
     ax.grid(False)
     ax.set_xlabel("x / a [-]")
     ax.set_ylabel("y / a [-]")
-    ax.set_title(rf"$\sigma_{{xx}}/\sigma_0$ near the hole (W/a = 20, Q8, {pr.mesh.n_cells} cells)")
-    cb = fig.colorbar(cs, ax=ax, ticks=np.arange(-1, 3.5, 0.5))
-    cb.ax.set_title(r"$\sigma_{xx}/\sigma_0$ [-]", fontsize=9)
+    ax.set_title(rf"$\sigma_{{xx}}/\sigma_0$ near the hole" "\n"
+                 f"(W/a = 20, Q8 48 x 80, {pr.mesh.n_cells:,} cells)", fontsize=9)
+    cb = fig.colorbar(cs, ax=ax, ticks=np.arange(0, 3.5, 0.5))
+    cb.set_label(r"$\sigma_{xx}/\sigma_0$ [-]", fontsize=9)
     ax.annotate(rf"$K_t$ = {kt_of(pr)[0]:.3f}", xy=(0.0, 1.0), xytext=(0.6, 1.9),
                 arrowprops=dict(arrowstyle="->", color="white"), color="white", fontsize=9)
 
@@ -101,22 +120,25 @@ def main() -> None:
     ax = axs[2]
     Ws = np.array([r["W_over_a"] for r in sweep])
     ax.semilogx(Ws, [r["kt"] for r in sweep], "o-", color=BLUE, label="FE, square plate")
+    ax.semilogx([r["W_over_a"] for r in strip], [r["kt"] for r in strip], "s-", color=ORANGE,
+                mfc="white", label="FE, strip 3x as long as wide")
     wfine = np.geomspace(4.0, 50.0, 100)
     ax.semilogx(wfine, [heywood_kt_gross(1 / w) for w in wfine], "--", color=GREY,
                 label="Heywood fit, long strip of width 2W")
     ax.axhline(3.0, color=BLACK, lw=1.0, label="Kirsch, infinite plate")
     for r in sweep:
         ax.annotate(f"{r['kt']:.3f}", (r["W_over_a"], r["kt"]), textcoords="offset points",
-                    xytext=(4, 6), fontsize=8.5, color=BLUE)
+                    xytext=(4, 6), fontsize=9, color=BLUE)
     ax.set_xticks(Ws)
     ax.set_xticklabels([f"{w:g}" for w in Ws])
     ax.xaxis.set_minor_formatter(NullFormatter())
-    ax.set_ylim(2.97, 3.42)
+    ax.set_ylim(2.97, 3.64)
+    ax.set_xlim(3.5, 60)
     ax.set_xlabel("plate half-width / hole radius, W/a [-]")
     ax.set_ylabel(r"$K_t = \sigma_{xx}(0, a)/\sigma_0$ [-]")
     ax.set_title("Stress concentration vs plate size")
-    ax.legend()
-    fig.suptitle("Plate with a circular hole under uniaxial tension: finite elements vs Kirsch")
+    ax.legend(loc="upper right")
+    fig.suptitle("Plate with a circular hole under uniaxial tension: Q8 48 x 80 finite elements vs Kirsch")
     save(fig, "plate_hole_stress.png")
 
 

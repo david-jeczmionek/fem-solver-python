@@ -4,7 +4,7 @@
     "numpy": "2.4.6",
     "scipy": "1.17.1",
     "machine": "arm64",
-    "date": "2026-12-13"
+    "date": "2026-12-14"
   },
   "pratt_truss": {
     "panel_m": 3.0,

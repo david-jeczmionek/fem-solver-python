@@ -11,3 +11,6 @@ checkpoints/
 .env
 *.gguf
 .DS_Store
+*.pt
+*.pth
+*.safetensors

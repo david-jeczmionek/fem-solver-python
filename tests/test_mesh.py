@@ -74,3 +74,10 @@ def test_orientation_is_fixed_for_clockwise_mapping():
                        np.linspace(0, 1, 3), np.linspace(0, 1, 3), "Q8")
     g = geometry(m, m.element.stiffness_rule)
     assert np.all(g.detJ > 0)
+
+
+def test_degenerate_cell_is_rejected():
+    nodes = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]])  # collinear: zero area
+    m = fm.Mesh(nodes, np.array([[0, 1, 2]]), "T3")
+    with pytest.raises(ValueError):
+        geometry(m, m.element.stiffness_rule)

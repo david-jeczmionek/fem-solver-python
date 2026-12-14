@@ -13,7 +13,7 @@ import numpy as np
 from .analytical import Kirsch, Lame, TimoshenkoCantilever
 from .elements.truss import Truss, TrussResult
 from .materials import Elastic2D, plane_strain, plane_stress
-from .mesh import Mesh, annulus_sector, plate_with_hole, rectangle
+from .mesh import Mesh, annulus_sector, plate_with_hole, rectangle, to_quadratic
 from .solid2d import Solid2D, Solution
 from .solver import Dirichlet
 
@@ -73,6 +73,7 @@ def cantilever(
     P: float = 1.0,
     material: Elastic2D | None = None,
     clamp: str = "exact",
+    nx: int | None = None,
 ) -> Problem:
     """Plane-stress cantilever with parabolic end shear (Timoshenko & Goodier).
 
@@ -80,11 +81,12 @@ def cantilever(
     makes the FE problem have the elasticity solution as its exact solution
     (used for convergence rates). ``clamp='full'`` fixes every root node, the
     usual engineering idealisation, which differs from the analytical support
-    condition near the root only.
+    condition near the root only. ``nx`` overrides the default square-cell
+    count ``ny L / D`` (used to make elongated elements).
     """
     mat = material or plane_stress(E_REF, NU_REF)
     ex = TimoshenkoCantilever(P, L, D, mat)
-    nx = int(round(ny * L / D))
+    nx = int(round(ny * L / D)) if nx is None else nx
     mesh = rectangle(L, D, nx, ny, element, origin=(0.0, -0.5 * D))
     model = Solid2D(mesh, mat)
     f = model.traction_load(mesh.edges_where(_on(L, 0)), model.stress_traction(ex.stress))
@@ -108,18 +110,36 @@ def _symmetry_bc(model: Solid2D) -> Dirichlet:
     return bc
 
 
+def _quad_mesh(build, element: str, straight_sided: bool) -> Mesh:
+    """``build(element)``; with ``straight_sided`` a quadratic mesh gets chord mid-side nodes."""
+    if not straight_sided:
+        return build(element)
+    return to_quadratic(build({"T6": "T3", "Q8": "Q4"}[element]))
+
+
 def kirsch_exact_traction(
-    element: str, n: int, a: float = 1.0, b: float = 5.0, radial_ratio: float = 4.0
+    element: str,
+    n: int,
+    a: float = 1.0,
+    b: float = 5.0,
+    radial_ratio: float = 4.0,
+    straight_sided: bool = False,
 ) -> Problem:
     """Quarter plate [0, b]^2 with a hole; Kirsch tractions on the outer edges.
 
     Applying the infinite-plate tractions on a finite boundary makes Kirsch's
     field the exact solution of the discrete problem's continuum counterpart,
     so the error can be measured without any finite-width effect.
+    ``straight_sided`` puts the T6/Q8 mid-side nodes on the chords instead of
+    the hole arc (a control for the effect of isoparametric curved edges).
     """
     mat = plane_stress(E_REF, NU_REF)
     ex = Kirsch(1.0, a, mat)
-    mesh = plate_with_hole(a, b, n_arc=n, n_radial=n, element=element, radial_ratio=radial_ratio)
+    mesh = _quad_mesh(
+        lambda el: plate_with_hole(a, b, n_arc=n, n_radial=n, element=el, radial_ratio=radial_ratio),
+        element,
+        straight_sided,
+    )
     model = Solid2D(mesh, mat)
     outer = mesh.edges_where(lambda x: np.isclose(x[:, 0], b) | np.isclose(x[:, 1], b))
     f = model.traction_load(outer, model.stress_traction(ex.stress))
@@ -134,31 +154,45 @@ def plate_uniform_tension(
     half_width: float = 10.0,
     s0: float = 1.0,
     radial_ratio: float | None = None,
+    half_length: float | None = None,
 ) -> Problem:
-    """Finite square plate (side 2W) with a central hole under uniform remote tension s0 along x.
+    """Finite plate with a central hole under uniform remote tension s0 along x.
 
-    The physical problem: Kirsch's value Kt = 3 is approached as a/W -> 0.
+    The plate is 2W wide (y) and 2 ``half_length`` long (x, the loaded direction);
+    ``half_length`` defaults to W, a square plate. Kirsch's value Kt = 3 is
+    approached as a/W -> 0 and the length goes to infinity.
     """
     mat = plane_stress(E_REF, NU_REF)
     ex = Kirsch(s0, a, mat)
     W = half_width
+    Lx = W if half_length is None else half_length
     mesh = plate_with_hole(
-        a, W, n_arc=n_arc, n_radial=n_radial, element=element, radial_ratio=radial_ratio
+        a, Lx, W, n_arc=n_arc, n_radial=n_radial, element=element, radial_ratio=radial_ratio
     )
     model = Solid2D(mesh, mat)
-    f = model.traction_load(mesh.edges_where(_on(W, 0)), (s0, 0.0))
+    f = model.traction_load(mesh.edges_where(_on(Lx, 0)), (s0, 0.0))
     return Problem(mesh, model, model.solve(f, _symmetry_bc(model)), ex)
 
 
 def thick_cylinder(
-    element: str, n_r: int, n_theta: int, a: float = 1.0, b: float = 2.0, p: float = 1.0
+    element: str,
+    n_r: int,
+    n_theta: int,
+    a: float = 1.0,
+    b: float = 2.0,
+    p: float = 1.0,
+    nu: float = NU_REF,
+    straight_sided: bool = False,
 ) -> Problem:
-    """Quarter of a plane-strain thick-walled cylinder under internal pressure (Lame)."""
-    mat = plane_strain(E_REF, NU_REF)
+    """Quarter of a plane-strain thick-walled cylinder under internal pressure (Lamé)."""
+    mat = plane_strain(E_REF, nu)
     ex = Lame(p, a, b, mat)
-    mesh = annulus_sector(a, b, n_r, n_theta, element)
+    mesh = _quad_mesh(lambda el: annulus_sector(a, b, n_r, n_theta, el), element, straight_sided)
     model = Solid2D(mesh, mat)
-    inner = mesh.edges_where(lambda x: np.isclose(np.hypot(x[:, 0], x[:, 1]), a))
+    # Straight-sided mid-side nodes sit slightly inside r = a, so select the wall edges by
+    # a band a quarter of an element deep rather than by r == a.
+    band = a + 0.25 * (b - a) / n_r
+    inner = mesh.edges_where(lambda x: np.hypot(x[:, 0], x[:, 1]) <= band)
     f = model.pressure_load(inner, p)
     return Problem(mesh, model, model.solve(f, _symmetry_bc(model)), ex)
 

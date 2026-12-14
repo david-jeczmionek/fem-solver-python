@@ -4,12 +4,14 @@ Every case returns :class:`Check` records with the tolerance it must meet. The
 pytest suite asserts them, and ``examples/run_validation.py`` writes the same
 records to ``results/validation.json`` for the README table.
 
-Tolerances follow what the discretisation can deliver:
+Tolerances follow what the discretisation can deliver. Continuum rows are
+regression guards set at about 2 to 3 times the error the stated mesh produces;
+the accuracy evidence is the convergence study, not these tolerances:
 * frames and trusses are nodally exact (Hermite cubics, consistent loads), so
   they are checked to round-off level;
 * the patch test must be passed to round-off by any convergent element;
 * continuum problems with curved boundaries or stress concentrations are
-  checked at the accuracy the stated mesh reaches, with a margin.
+  checked at the accuracy the stated mesh reaches, with that margin.
 """
 
 from __future__ import annotations
@@ -253,21 +255,111 @@ def patch_tests() -> list[Check]:
     return out
 
 
+def traction_patch_tests() -> list[Check]:
+    """Constant stress applied as consistent edge tractions on the patch boundary.
+
+    Only the three rigid-body motions are fixed (node 0 in x and y, the node
+    farthest from it in x in y), so the solution is the constant-stress state
+    to round-off. This exercises the edge-load path that the displacement-
+    prescribed patch test does not.
+    """
+    mat = plane_stress(1.0e6, 0.25)
+    sig = np.array([3.0e3, -1.0e3, 0.8e3])
+    out = []
+    for el in ("T3", "Q4", "T6", "Q8"):
+        mesh = patch_mesh(el)
+        model = Solid2D(mesh, mat)
+
+        def traction(x, n):
+            return np.column_stack([sig[0] * n[:, 0] + sig[2] * n[:, 1],
+                                    sig[2] * n[:, 0] + sig[1] * n[:, 1]])
+
+        f = model.traction_load(mesh.boundary_edges(), traction)
+        far = int(np.argmax(np.abs(mesh.nodes[:, 0] - mesh.nodes[0, 0])))
+        bc = Dirichlet().add(model.dofs([0], "x")).add(model.dofs([0], "y")).add(model.dofs([far], "y"))
+        _, s = model.solve(f, bc).gauss_stress()
+        out.append(Check(f"Patch test {el}, edge tractions", "max stress error / max stress [-]",
+                         float(np.abs(s - sig).max() / np.abs(sig).max()), 0.0, 1e-10, "scaled",
+                         1.0, f"{mesh.n_cells} cells"))
+    return out
+
+
+# ----------------------------------------------- stiffness-dependent cases --
+def portal_frame() -> list[Check]:
+    """Fixed-base portal, axially rigid members, eave load H and roof UDL w.
+
+    Reference by slope-deflection (equal EI, joints B and C rotate by thB and
+    thC, both columns sway by D, chord rotation psi = D / h). Axial rigidity is
+    imposed by scaling A, so the frame solution should match to the conditioning
+    of that scaling.
+    """
+    h, L, H, w = 4.0, 6.0, 20e3, 15e3
+    E, I = 210e9, 8356e-8
+    k = E * I
+    # unknowns thB, thC, D; equations: moment equilibrium at B and C, horizontal equilibrium
+    # M_BA = 2k/h (2 thB - 3 psi), M_BC = 2k/L (2 thB + thC) - wL^2/12 (clockwise end moments;
+    # the fixed-end moment of a downward UDL is anticlockwise at the left end)
+    A_ = np.array([
+        [4 * k / h + 4 * k / L, 2 * k / L, -6 * k / h**2],
+        [2 * k / L, 4 * k / h + 4 * k / L, -6 * k / h**2],
+        [6 * k / h**2, 6 * k / h**2, -24 * k / h**3],
+    ])
+    b = np.array([w * L**2 / 12, -w * L**2 / 12, -H])
+    thB, thC, D = np.linalg.solve(A_, b)
+    psi = D / h
+    m_ab = 2 * k / h * (thB - 3 * psi)
+    m_dc = 2 * k / h * (thC - 3 * psi)
+    nodes = [[0, 0], [0, h], [L, h], [L, 0]]
+    fr = Frame2D(nodes, [[0, 1], [1, 2], [2, 3]], E, 1e6 * 53.8e-4, I)
+    res = fr.solve({1: (H, 0.0, 0.0)}, {0: (True, True, True), 3: (True, True, True)},
+                   [DistributedLoad(1, (0.0, -w), axes="global")])
+    tag = "3 beam elements, A x 1e6"
+    name = "Portal frame, eave load and roof UDL (slope-deflection)"
+    return [
+        Check(name, "eave sway [m]", res.displacement[1, 0], D, 1.5e-7, mesh=tag),
+        Check(name, "moment at left base [N m]", res.reactions[0, 2], -m_ab, 1.5e-7, mesh=tag),
+        Check(name, "moment at right base [N m]", res.reactions[3, 2], -m_dc, 1.5e-7, mesh=tag),
+    ]
+
+
+def three_bar_truss() -> list[Check]:
+    """Symmetric indeterminate three-bar truss with unequal areas under a vertical load.
+
+    Compatibility gives F_vertical = P / (1 + 2 (A1 / A2) cos^3 a); the force
+    depends on the stiffness ratio, which determinate trusses cannot test. The
+    bars sit below the loaded apex, so they are in compression; the checks use
+    the magnitude.
+    """
+    P, Lv, alpha = 10e3, 2.0, np.deg2rad(35.0)
+    A1, A2 = 4e-4, 1e-3  # inclined bars, vertical bar
+    t = Lv * np.tan(alpha)
+    nodes = [[0, 0], [-t, -Lv], [0, -Lv], [t, -Lv]]
+    truss = Truss(nodes, [[1, 0], [2, 0], [3, 0]], 200e9, [A1, A2, A1])
+    res = truss.solve({0: (0.0, -P)}, {i: (True, True) for i in (1, 2, 3)})
+    F2 = P / (1 + 2 * (A1 / A2) * np.cos(alpha) ** 3)
+    F1 = (P - F2) / (2 * np.cos(alpha))
+    name = "Three-bar truss (indeterminate, unequal areas)"
+    return [
+        Check(name, "vertical bar force [N]", -res.axial_force[1], F2, 1e-10, mesh="3 bars"),
+        Check(name, "inclined bar force [N]", -res.axial_force[0], F1, 1e-10, mesh="3 bars"),
+    ]
+
+
 # ------------------------------------------------------- 2D continuum ----
 def plane_stress_cantilever() -> list[Check]:
     out = []
-    for el, ny, tol in (("Q8", 4, 1e-4), ("T6", 4, 1e-4), ("Q4", 8, 1.5e-2), ("T3", 16, 2e-2)):
+    for el, ny, tol in (("Q8", 4, 3e-5), ("T6", 4, 3e-5), ("Q4", 8, 1.5e-2), ("T3", 16, 2e-2)):
         pr = problems.cantilever(el, ny)
         L = pr.exact.L
         tip = problems.node_at(pr.mesh, (L, 0.0))
         out.append(Check("Plane-stress cantilever vs Timoshenko-Goodier",
                          f"{el} tip deflection [-]", float(pr.solution.displacement[tip, 1]),
-                         pr.exact.tip_deflection(), tol, mesh=f"{el} {int(ny * 8)}x{ny}"))
+                         pr.exact.tip_deflection(), tol, mesh=f"{el} {int(round(ny * pr.exact.L / pr.exact.D))} x {ny}"))
     pr = problems.cantilever("Q8", 4, clamp="full")
     tip = problems.node_at(pr.mesh, (pr.exact.L, 0.0))
-    out.append(Check("Plane-stress cantilever, fully clamped root (reference: T-G support)",
+    out.append(Check("Plane-stress cantilever, fully clamped root (reference: Timoshenko-Goodier support)",
                      "Q8 tip deflection [-]", float(pr.solution.displacement[tip, 1]),
-                     pr.exact.tip_deflection(), 2e-2, mesh="Q8 32x4"))
+                     pr.exact.tip_deflection(), 3e-3, mesh="Q8 32 x 4"))
     return out
 
 
@@ -285,7 +377,7 @@ def plate_with_hole_kirsch() -> list[Check]:
     s = pr.solution.nodal_stress()
     top = problems.node_at(pr.mesh, (0.0, 1.0))
     side = problems.node_at(pr.mesh, (1.0, 0.0))
-    tag = f"Q8, {pr.mesh.n_cells} cells"
+    tag = f"Q8, 24 x 40 per block ({pr.mesh.n_cells:,} cells)"
     out.append(Check("Plate with hole, W/a = 20, uniform tension (reference: infinite plate)", "Kt = sxx(0, a) / s0 [-]",
                      float(s[top, 0]), 3.0, 2e-2, mesh=tag))
     out.append(Check("Plate with hole, W/a = 20, uniform tension (reference: infinite plate)", "syy(a, 0) / s0 [-]",
@@ -294,7 +386,7 @@ def plate_with_hole_kirsch() -> list[Check]:
     top = problems.node_at(pr.mesh, (0.0, 1.0))
     out.append(Check("Plate with hole, Kirsch tractions on boundary", "Kt = sxx(0, a) / s0 [-]",
                      float(pr.solution.nodal_stress()[top, 0]), 3.0, 5e-3,
-                     mesh=f"Q8, {pr.mesh.n_cells} cells"))
+                     mesh=f"Q8, 16 x 16 per block ({pr.mesh.n_cells} cells)"))
     return out
 
 
@@ -305,16 +397,16 @@ def lame_cylinder() -> list[Check]:
     outer = problems.node_at(pr.mesh, (ex.b, 0.0))
     s = pr.solution.nodal_stress()
     u = pr.solution.displacement
-    tag = "Q8 16x32, plane strain"
+    tag = "Q8 16 x 32, plane strain"
     return [
-        Check("Thick cylinder (Lame), internal pressure", "u_r at r = a [-]",
-              float(u[inner, 0]), float(ex.radial_displacement(ex.a)), 1e-4, mesh=tag),
-        Check("Thick cylinder (Lame), internal pressure", "u_r at r = b [-]",
-              float(u[outer, 0]), float(ex.radial_displacement(ex.b)), 1e-4, mesh=tag),
-        Check("Thick cylinder (Lame), internal pressure", "hoop stress at r = a [-]",
-              float(s[inner, 1]), float(ex.hoop_stress(ex.a)), 1e-2, mesh=tag),
-        Check("Thick cylinder (Lame), internal pressure", "radial stress at r = a [-]",
-              float(s[inner, 0]), -ex.p, 2e-2, mesh=tag),
+        Check("Thick cylinder (Lamé), internal pressure", "u_r at r = a [-]",
+              float(u[inner, 0]), float(ex.radial_displacement(ex.a)), 1e-6, mesh=tag),
+        Check("Thick cylinder (Lamé), internal pressure", "u_r at r = b [-]",
+              float(u[outer, 0]), float(ex.radial_displacement(ex.b)), 1e-6, mesh=tag),
+        Check("Thick cylinder (Lamé), internal pressure", "hoop stress at r = a [-]",
+              float(s[inner, 1]), float(ex.hoop_stress(ex.a)), 3e-3, mesh=tag),
+        Check("Thick cylinder (Lamé), internal pressure", "radial stress at r = a [-]",
+              float(s[inner, 0]), -ex.p, 1e-2, mesh=tag),
     ]
 
 
@@ -327,6 +419,9 @@ CASES: dict[str, Callable[[], list[Check]]] = {
     "propped_cantilever": propped_cantilever,
     "inclined_cantilever": inclined_cantilever,
     "patch_tests": patch_tests,
+    "traction_patch_tests": traction_patch_tests,
+    "portal_frame": portal_frame,
+    "three_bar_truss": three_bar_truss,
     "plane_stress_cantilever": plane_stress_cantilever,
     "plate_with_hole_kirsch": plate_with_hole_kirsch,
     "lame_cylinder": lame_cylinder,
