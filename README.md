@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/david-jeczmionek/fem-solver-python/actions/workflows/ci.yml/badge.svg)](https://github.com/david-jeczmionek/fem-solver-python/actions/workflows/ci.yml)
 
-A linear-static finite element (FE) solver written from scratch in numpy and scipy.sparse. It covers 2D and 3D pin-jointed trusses, 2D Euler-Bernoulli frames, and plane stress and plane strain elasticity with 3-node and 6-node triangles (T3, T6) and 4-node and 8-node quadrilaterals (Q4, Q8). All 46 closed-form checks are inside their tolerances, and a mesh-convergence study recovers the theoretical energy-norm orders (1 for T3/Q4, 2 for T6/Q8) on the cantilever and the Lamé cylinder; on the plate with a hole the step rates at the finest mesh are 0.98 to 0.99 and 1.96. `make all` reruns the tests, the verification table, the convergence study and all figures in about 3 minutes (Apple M3 Pro, 3 threads).
+A linear-static finite element (FE) solver written from scratch in numpy and scipy.sparse. It covers 2D and 3D pin-jointed trusses, 2D Euler-Bernoulli frames, and plane stress and plane strain elasticity with 3-node and 6-node triangles (T3, T6) and 4-node and 8-node quadrilaterals (Q4, Q8). All 46 closed-form checks are inside their tolerances, and a mesh-convergence study recovers the theoretical energy-norm orders (1 for T3/Q4, 2 for T6/Q8) on the cantilever and the Lamé cylinder; on the plate with a hole the step rates at the finest mesh are 0.98 to 0.99 and 1.96. `make all` reruns the tests, the verification table, the convergence study and all figures (run times under [Quick start](#quick-start)).
 
 | Result | Value | Source |
 |---|---|---|
@@ -86,7 +86,7 @@ cd fem-solver-python
 python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 # (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
-make all          # tests + verification + convergence + plate + structures (about 2.5 minutes)
+make all          # tests + verification + convergence + plate + structures
 make test         # pytest only (133 tests, about 3 to 5 s warm)
 make lint         # ruff check and format check
 ```
