@@ -79,7 +79,11 @@ class Mesh:
         return np.linalg.norm(X - np.roll(X, -1, axis=1), axis=2)
 
     def size(self) -> float:
-        """Largest straight corner-to-corner edge length (mesh size h)."""
+        """Largest straight corner-to-corner edge length.
+
+        Not the h of the convergence studies: those use the mean cell side,
+        ``femsolver.convergence.cell_size``.
+        """
         return float(self.corner_edge_lengths().max())
 
     def area(self) -> float:
