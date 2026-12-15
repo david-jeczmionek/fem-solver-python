@@ -120,7 +120,7 @@ vm = sol.von_mises_nodal()
 
 ## Repository layout
 
-```
+```text
 femsolver/
   elements/shapes.py   T3, T6, Q4, Q8 reference elements, edges, stress extrapolation
   elements/truss.py    2D/3D bars
