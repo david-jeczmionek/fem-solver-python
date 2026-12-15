@@ -91,7 +91,10 @@ make test         # pytest only (133 tests, about 3 to 5 s warm)
 make lint         # ruff check and format check
 ```
 
-Rerunning rewrites the timing fields in `results/*.json`; all other values are reproduced.
+Rerunning rewrites the timing and `environment` fields in `results/*.json`. The other values depend on the
+numpy, scipy and BLAS builds at round-off level only; on a different build the stored error norms can move
+in the 6th digit, which is why `tests/test_convergence.py` compares them at a relative 1e-4. The versions
+behind the committed files are in each file's `environment` field.
 
 **Reproducing the results** (times measured on an Apple M3 Pro with 3 threads):
 
