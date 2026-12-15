@@ -5,31 +5,39 @@ export OMP_NUM_THREADS ?= 3
 export OPENBLAS_NUM_THREADS ?= 3
 export MPLBACKEND ?= Agg
 
-.PHONY: all install test validation convergence plate structures clean
+.DEFAULT_GOAL := help
+.PHONY: help all install lint test validation convergence plate structures clean
 
-all: test validation convergence plate structures
+help:  ## List the available targets
+	@grep -E '^[a-z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-install:
+all: test validation convergence plate structures  ## Tests, validation table, convergence study, figures
+
+install:  ## Create .venv and install the package with the dev extras
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "need Python >= 3.11, got " + sys.version.split()[0])'
 	$(PYTHON) -m venv .venv
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -e ".[dev]"
 
-test:
+lint:  ## Check style with ruff (lint and format)
+	$(PY) -m ruff check .
+	$(PY) -m ruff format --check .
+
+test:  ## Run the test suite
 	$(PY) -m pytest -q
 
-validation:
+validation:  ## Run every analytical benchmark, write results/validation.json
 	$(PY) examples/run_validation.py
 
-convergence:
+convergence:  ## Mesh-convergence studies and figures
 	$(PY) examples/convergence_study.py
 
-plate:
+plate:  ## Plate with a circular hole vs Kirsch
 	$(PY) examples/plate_with_hole.py
 
-structures:
+structures:  ## Truss, frame and cantilever deformed-shape figures
 	$(PY) examples/structures.py
 
-clean:
-	rm -rf .pytest_cache build *.egg-info
+clean:  ## Remove caches and build artefacts
+	rm -rf .pytest_cache .ruff_cache build *.egg-info
 	find . -name __pycache__ -type d -not -path "./.venv/*" -exec rm -rf {} +

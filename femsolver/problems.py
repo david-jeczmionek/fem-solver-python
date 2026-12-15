@@ -45,15 +45,25 @@ def pratt_truss() -> tuple[Truss, TrussResult]:
     L0, L1, L2, L3, L4, U1, U2, U3 = range(8)
     members = np.array(
         [
-            [L0, L1], [L1, L2], [L2, L3], [L3, L4],  # bottom chord
-            [U1, U2], [U2, U3],  # top chord
-            [L0, U1], [U3, L4],  # end posts
-            [L1, U1], [L2, U2], [L3, U3],  # verticals
-            [U1, L2], [U3, L2],  # diagonals
+            [L0, L1],
+            [L1, L2],
+            [L2, L3],
+            [L3, L4],  # bottom chord
+            [U1, U2],
+            [U2, U3],  # top chord
+            [L0, U1],
+            [U3, L4],  # end posts
+            [L1, U1],
+            [L2, U2],
+            [L3, U3],  # verticals
+            [U1, L2],
+            [U3, L2],  # diagonals
         ]
     )
     truss = Truss(nodes, members, E=200e9, A=1e-3)
-    res = truss.solve({L1: (0, -P), L2: (0, -P), L3: (0, -P)}, {L0: (True, True), L4: (False, True)})
+    res = truss.solve(
+        {L1: (0, -P), L2: (0, -P), L3: (0, -P)}, {L0: (True, True), L4: (False, True)}
+    )
     return truss, res
 
 
@@ -136,7 +146,9 @@ def kirsch_exact_traction(
     mat = plane_stress(E_REF, NU_REF)
     ex = Kirsch(1.0, a, mat)
     mesh = _quad_mesh(
-        lambda el: plate_with_hole(a, b, n_arc=n, n_radial=n, element=el, radial_ratio=radial_ratio),
+        lambda el: plate_with_hole(
+            a, b, n_arc=n, n_radial=n, element=el, radial_ratio=radial_ratio
+        ),
         element,
         straight_sided,
     )

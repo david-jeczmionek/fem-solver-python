@@ -16,8 +16,8 @@ geometric test.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import numpy as np
 
@@ -211,9 +211,7 @@ T6 = ElementType(
     order=2,
     N=_t6_N,
     dN=_t6_dN,
-    nodes=np.array(
-        [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.5, 0.0], [0.5, 0.5], [0.0, 0.5]]
-    ),
+    nodes=np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.5, 0.0], [0.5, 0.5], [0.0, 0.5]]),
     edges=((0, 1, 3), (1, 2, 4), (2, 0, 5)),
     stiffness_rule=gauss_triangle(2),
     reverse=(0, 2, 1, 5, 4, 3),
@@ -237,9 +235,7 @@ Q8 = ElementType(
     order=2,
     N=_q8_N,
     dN=_q8_dN,
-    nodes=np.vstack(
-        [_Q4_CORNERS, [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]]]
-    ),
+    nodes=np.vstack([_Q4_CORNERS, [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]]]),
     edges=((0, 1, 4), (1, 2, 5), (2, 3, 6), (3, 0, 7)),
     stiffness_rule=gauss_square(3),
     reverse=(0, 3, 2, 1, 7, 6, 5, 4),

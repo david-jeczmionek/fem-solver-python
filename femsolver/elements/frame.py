@@ -19,8 +19,9 @@ V = dM/dx.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Mapping, Sequence
+from typing import Literal
 
 import numpy as np
 
@@ -60,10 +61,20 @@ def hermite(xi: np.ndarray, L: float) -> tuple[np.ndarray, np.ndarray]:
     """Cubic Hermite functions (v1, theta1, v2, theta2) and their x-derivatives."""
     xi = np.asarray(xi, dtype=float)
     H = np.column_stack(
-        [1 - 3 * xi**2 + 2 * xi**3, L * (xi - 2 * xi**2 + xi**3), 3 * xi**2 - 2 * xi**3, L * (xi**3 - xi**2)]
+        [
+            1 - 3 * xi**2 + 2 * xi**3,
+            L * (xi - 2 * xi**2 + xi**3),
+            3 * xi**2 - 2 * xi**3,
+            L * (xi**3 - xi**2),
+        ]
     )
     dH = np.column_stack(
-        [(6 * xi**2 - 6 * xi) / L, 1 - 4 * xi + 3 * xi**2, (6 * xi - 6 * xi**2) / L, 3 * xi**2 - 2 * xi]
+        [
+            (6 * xi**2 - 6 * xi) / L,
+            1 - 4 * xi + 3 * xi**2,
+            (6 * xi - 6 * xi**2) / L,
+            3 * xi**2 - 2 * xi,
+        ]
     )
     return H, dH
 
@@ -99,7 +110,7 @@ class FrameResult:
     displacement: np.ndarray  # (n, 3): u, v, theta
     reactions: np.ndarray  # (n, 3): Rx, Ry, Mz
     end_forces: np.ndarray  # (m, 6) local, on the member
-    frame: "Frame2D" = field(repr=False)
+    frame: Frame2D = field(repr=False)
     member_loads: tuple = field(repr=False, default=())
 
     def internal_forces(self, member: int, n: int = 101) -> dict[str, np.ndarray]:
@@ -225,7 +236,10 @@ class Frame2D:
                 raise ValueError(f"settlement at node {node} on a dof that is not fixed")
         u, r = solve_linear(self.stiffness(), F, bc)
         end = np.stack(
-            [self.k_local(e) @ self.T(e) @ u[dofs[e]] - f_eq_local[e] for e in range(len(self.members))]
+            [
+                self.k_local(e) @ self.T(e) @ u[dofs[e]] - f_eq_local[e]
+                for e in range(len(self.members))
+            ]
         )
         return FrameResult(u.reshape(-1, 3), r.reshape(-1, 3), end, self, tuple(member_loads))
 
@@ -262,7 +276,9 @@ class Frame2D:
                 M[past] += P[1] * (x[past] - ld.a) - ld.moment
         return {"x": x, "N": N, "V": V, "M": M}
 
-    def deflected_shape(self, res: FrameResult, e: int, n: int = 21, scale: float = 1.0) -> np.ndarray:
+    def deflected_shape(
+        self, res: FrameResult, e: int, n: int = 21, scale: float = 1.0
+    ) -> np.ndarray:
         """Global coordinates of the displaced member axis (Hermite interpolation of nodal dofs).
 
         Exact at the nodes only: the particular solution of a member load is not

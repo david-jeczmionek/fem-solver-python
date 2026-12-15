@@ -8,8 +8,8 @@ therefore written once for any spatial dimension.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Mapping, Sequence
 
 import numpy as np
 
@@ -97,8 +97,6 @@ class Truss:
                     bc.add(d * node + k, 0.0)
         u, r = solve_linear(self.stiffness(), F.ravel(), bc)
         U = u.reshape(-1, d)
-        elong = np.einsum(
-            "mi,mi->m", self.direction, U[self.members[:, 1]] - U[self.members[:, 0]]
-        )
+        elong = np.einsum("mi,mi->m", self.direction, U[self.members[:, 1]] - U[self.members[:, 0]])
         N = self.E * self.A / self.length * elong
         return TrussResult(U, r.reshape(-1, d), N, N / self.A, elong)

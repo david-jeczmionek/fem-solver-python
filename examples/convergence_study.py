@@ -22,8 +22,8 @@ from __future__ import annotations
 import _common  # noqa: F401  (sets the Agg backend before pyplot is imported)
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 from _common import save, write_json
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
 from femsolver.convergence import (
     THEORETICAL,
@@ -45,8 +45,12 @@ STYLE = {
     "T6": dict(color=ORANGE, ls="--", marker="^", mfc="white"),
     "Q8": dict(color=ORANGE, ls="-", marker="s"),
 }
-CANTILEVER_MESHES = {"T3": [2, 4, 8, 16, 32, 64], "Q4": [2, 4, 8, 16, 32, 64],
-                     "T6": [1, 2, 4, 8, 16, 32, 64], "Q8": [1, 2, 4, 8, 16, 32]}
+CANTILEVER_MESHES = {
+    "T3": [2, 4, 8, 16, 32, 64],
+    "Q4": [2, 4, 8, 16, 32, 64],
+    "T6": [1, 2, 4, 8, 16, 32, 64],
+    "Q8": [1, 2, 4, 8, 16, 32],
+}
 CURVED_MESHES = [4, 8, 16, 32, 64]
 FULL_CLAMP_MESHES = [4, 8, 16, 32, 64]  # ny; ny = 4 is the validation-table mesh
 N_FIT = 3  # rates are fitted on the three finest meshes
@@ -57,7 +61,8 @@ def summarise(rows: dict[str, list[dict]], keys: tuple[str, ...]) -> dict:
     for el, rr in rows.items():
         h = np.array([r["h"] for r in rr])
         out[el] = {
-            f"rate_{k}": fit_rate(h[-N_FIT:], [r[f"{k}_error_rel"] for r in rr][-N_FIT:]) for k in keys
+            f"rate_{k}": fit_rate(h[-N_FIT:], [r[f"{k}_error_rel"] for r in rr][-N_FIT:])
+            for k in keys
         }
         out[el]["theory"] = dict(zip(("energy", "l2"), THEORETICAL[el]))
         for k in keys:
@@ -70,8 +75,14 @@ def panel(ax, rows, key, rates, title, xlabel="element size h / D [-]"):
         h = [r["h"] for r in rows[el]]
         e = [r[f"{key}_error_rel"] for r in rows[el]]
         p = THEORETICAL[el][0 if key == "energy" else 1]
-        ax.loglog(h, e, label=f"{el}: fitted {rates[el][f'rate_{key}']:.2f} (theory {p})",
-                  lw=1.4, ms=5, **STYLE[el])
+        ax.loglog(
+            h,
+            e,
+            label=f"{el}: fitted {rates[el][f'rate_{key}']:.2f} (theory {p})",
+            lw=1.4,
+            ms=5,
+            **STYLE[el],
+        )
     ax.set_xlabel(xlabel)
     ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
@@ -84,19 +95,33 @@ def panel(ax, rows, key, rates, title, xlabel="element size h / D [-]"):
 def main() -> None:
     cant = {el: cantilever_study(el, CANTILEVER_MESHES[el]) for el in ELEMENTS}
     cant_rates = summarise(cant, ("energy", "l2"))
-    write_json("convergence_cantilever.json", {
-        "problem": "plane-stress cantilever, L/D = 8, parabolic end shear, exact displacements on x = 0",
-        "h_definition": "cell side sqrt(area per quad): D / ny (square cells; triangles are split squares)",
-        "rate_fit": f"least squares on the {N_FIT} finest meshes",
-        "rates": cant_rates, "rows": cant,
-    })
+    write_json(
+        "convergence_cantilever.json",
+        {
+            "problem": (
+                "plane-stress cantilever, L/D = 8, parabolic end shear, "
+                "exact displacements on x = 0"
+            ),
+            "h_definition": (
+                "cell side sqrt(area per quad): D / ny (square cells; triangles are split squares)"
+            ),
+            "rate_fit": f"least squares on the {N_FIT} finest meshes",
+            "rates": cant_rates,
+            "rows": cant,
+        },
+    )
 
     clamp = {el: full_clamp_study(el, FULL_CLAMP_MESHES) for el in ("Q8", "T6")}
-    write_json("cantilever_full_clamp.json", {
-        "problem": "plane-stress cantilever, L/D = 8, parabolic end shear, every node on x = 0 fixed",
-        "relative_difference": "(tip deflection Timoshenko-Goodier - FE) / Timoshenko-Goodier",
-        "rows": clamp,
-    })
+    write_json(
+        "cantilever_full_clamp.json",
+        {
+            "problem": (
+                "plane-stress cantilever, L/D = 8, parabolic end shear, every node on x = 0 fixed"
+            ),
+            "relative_difference": "(tip deflection Timoshenko-Goodier - FE) / Timoshenko-Goodier",
+            "rows": clamp,
+        },
+    )
     for el, rr in clamp.items():
         print(f"full clamp {el}:", [f"{r['relative_difference']:.3e}" for r in rr])
 
@@ -108,26 +133,38 @@ def main() -> None:
     lam_s_rates = summarise(lam_s, ("energy", "l2"))
     kir_rates = summarise(kir, ("energy", "l2"))
     lam_rates = summarise(lam, ("energy", "l2"))
-    write_json("convergence_kirsch.json", {
-        "problem": "quarter plate [0,5a]^2 with hole radius a, Kirsch tractions on outer edges",
-        "h_definition": "cell side sqrt(area per quad), two triangles per quad",
-        "rate_fit": f"least squares on the {N_FIT} finest meshes",
-        "rates": kir_rates, "rows": kir,
-        "straight_sided_control": {
-            "description": "T6/Q8 with mid-side nodes on the chords instead of the hole arc",
-            "rates": kir_s_rates, "rows": kir_s,
+    write_json(
+        "convergence_kirsch.json",
+        {
+            "problem": "quarter plate [0,5a]^2 with hole radius a, Kirsch tractions on outer edges",
+            "h_definition": "cell side sqrt(area per quad), two triangles per quad",
+            "rate_fit": f"least squares on the {N_FIT} finest meshes",
+            "rates": kir_rates,
+            "rows": kir,
+            "straight_sided_control": {
+                "description": "T6/Q8 with mid-side nodes on the chords instead of the hole arc",
+                "rates": kir_s_rates,
+                "rows": kir_s,
+            },
         },
-    })
-    write_json("convergence_lame.json", {
-        "problem": "plane-strain thick cylinder a = 1, b = 2, internal pressure, quarter model",
-        "h_definition": "cell side sqrt(area per quad), two triangles per quad",
-        "rate_fit": f"least squares on the {N_FIT} finest meshes",
-        "rates": lam_rates, "rows": lam,
-        "straight_sided_control": {
-            "description": "T6/Q8 with mid-side nodes on the chords instead of the cylinder arcs",
-            "rates": lam_s_rates, "rows": lam_s,
+    )
+    write_json(
+        "convergence_lame.json",
+        {
+            "problem": "plane-strain thick cylinder a = 1, b = 2, internal pressure, quarter model",
+            "h_definition": "cell side sqrt(area per quad), two triangles per quad",
+            "rate_fit": f"least squares on the {N_FIT} finest meshes",
+            "rates": lam_rates,
+            "rows": lam,
+            "straight_sided_control": {
+                "description": (
+                    "T6/Q8 with mid-side nodes on the chords instead of the cylinder arcs"
+                ),
+                "rates": lam_s_rates,
+                "rows": lam_s,
+            },
         },
-    })
+    )
 
     fig, axs = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
     panel(axs[0], cant, "energy", cant_rates, "Cantilever: relative energy-norm error")
@@ -146,11 +183,25 @@ def main() -> None:
     ax = axs[2]
     for el in ("T6", "Q8"):
         h = [r["h"] for r in lam[el]]
-        ax.loglog(h, [r["l2_error_rel"] for r in lam[el]], lw=1.4, ms=5,
-                  label=f"{el} curved edges: {lam_rates[el]['rate_l2']:.2f}", **STYLE[el])
-        ax.loglog(h, [r["l2_error_rel"] for r in lam_s[el]], lw=1.2, ms=5, color=GREY,
-                  ls=":", marker=STYLE[el]["marker"], mfc="white",
-                  label=f"{el} straight edges: {lam_s_rates[el]['rate_l2']:.2f}")
+        ax.loglog(
+            h,
+            [r["l2_error_rel"] for r in lam[el]],
+            lw=1.4,
+            ms=5,
+            label=f"{el} curved edges: {lam_rates[el]['rate_l2']:.2f}",
+            **STYLE[el],
+        )
+        ax.loglog(
+            h,
+            [r["l2_error_rel"] for r in lam_s[el]],
+            lw=1.2,
+            ms=5,
+            color=GREY,
+            ls=":",
+            marker=STYLE[el]["marker"],
+            mfc="white",
+            label=f"{el} straight edges: {lam_s_rates[el]['rate_l2']:.2f}",
+        )
     ax.set_xlabel(xl)
     ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
@@ -164,21 +215,28 @@ def main() -> None:
 
     lock = {
         "aspect_ratio_cantilever": {
-            "description": "2 elements through the depth; tip deflection / exact (elasticity solution "
-                           "prescribed at the root)",
+            "description": "2 elements through the depth; tip deflection / exact "
+            "(elasticity solution prescribed at the root)",
             "rows": {el: aspect_ratio_study(el, [1, 2, 4, 8]) for el in ("T3", "Q4", "T6", "Q8")},
         },
         "incompressibility_cylinder": {
             "description": "plane-strain Lamé cylinder, 16 x 32 cells, relative error of u_r(a)",
-            "rows": {el: incompressibility_study(el, [0.3, 0.49, 0.499, 0.4999])
-                     for el in ("T3", "Q4", "T6", "Q8")},
+            "rows": {
+                el: incompressibility_study(el, [0.3, 0.49, 0.499, 0.4999])
+                for el in ("T3", "Q4", "T6", "Q8")
+            },
         },
     }
     write_json("locking.json", lock)
 
     for name, rates in (("cantilever", cant_rates), ("kirsch", kir_rates), ("lame", lam_rates)):
-        print(name, {el: {k: round(v, 3) for k, v in r.items() if k.startswith("rate")}
-                     for el, r in rates.items()})
+        print(
+            name,
+            {
+                el: {k: round(v, 3) for k, v in r.items() if k.startswith("rate")}
+                for el, r in rates.items()
+            },
+        )
 
 
 if __name__ == "__main__":

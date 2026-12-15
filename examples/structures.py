@@ -32,13 +32,23 @@ def portal():
     frame = fs.Frame2D(nodes, np.array(members), E, A, I)
     top_left, base_right = n, 3 * n
     w, H = 15e3, 20e3
-    loads = [fs.DistributedLoad(e, (0.0, -w), axes="global") for e, g in enumerate(groups) if g == 1]
-    res = frame.solve({top_left: (H, 0.0, 0.0)},
-                      {0: (True, True, True), base_right: (True, True, True)}, loads)
-    beam_M = np.concatenate([res.internal_forces(e, 21)["M"] for e, g in enumerate(groups) if g == 1])
+    loads = [
+        fs.DistributedLoad(e, (0.0, -w), axes="global") for e, g in enumerate(groups) if g == 1
+    ]
+    res = frame.solve(
+        {top_left: (H, 0.0, 0.0)}, {0: (True, True, True), base_right: (True, True, True)}, loads
+    )
+    beam_M = np.concatenate(
+        [res.internal_forces(e, 21)["M"] for e, g in enumerate(groups) if g == 1]
+    )
     info = {
-        "geometry": {"height_m": h, "span_m": L, "elements_per_member": n,
-                     "section": "IPE 300: A = 53.8 cm^2, I = 8356 cm^4", "E_Pa": E},
+        "geometry": {
+            "height_m": h,
+            "span_m": L,
+            "elements_per_member": n,
+            "section": "IPE 300: A = 53.8 cm^2, I = 8356 cm^4",
+            "E_Pa": E,
+        },
         "loads": {"horizontal_at_left_eave_N": H, "roof_udl_N_per_m": w},
         "eave_sway_mm": 1e3 * float(res.displacement[top_left, 0]),
         "midspan_deflection_mm": 1e3 * float(res.displacement[n + n // 2, 1]),
@@ -58,21 +68,25 @@ def main() -> None:
     cu = cant.solution.displacement
     tip = problems.node_at(cant.mesh, (cant.exact.L, 0.0))
 
-    write_json("structures.json", {
-        "pratt_truss": {
-            "panel_m": problems.PRATT_PANEL, "height_m": problems.PRATT_HEIGHT,
-            "load_per_inner_joint_N": problems.PRATT_LOAD,
-            "section": {"E_Pa": float(truss.E[0]), "A_m2": float(truss.A[0])},
-            "member_forces_N": tres.axial_force.tolist(),
-            "midspan_deflection_mm": 1e3 * float(tres.displacement[2, 1]),
+    write_json(
+        "structures.json",
+        {
+            "pratt_truss": {
+                "panel_m": problems.PRATT_PANEL,
+                "height_m": problems.PRATT_HEIGHT,
+                "load_per_inner_joint_N": problems.PRATT_LOAD,
+                "section": {"E_Pa": float(truss.E[0]), "A_m2": float(truss.A[0])},
+                "member_forces_N": tres.axial_force.tolist(),
+                "midspan_deflection_mm": 1e3 * float(tres.displacement[2, 1]),
+            },
+            "portal_frame": finfo,
+            "plane_stress_cantilever_Q8_32x4": {
+                "tip_deflection": float(cu[tip, 1]),
+                "tip_deflection_exact": cant.exact.tip_deflection(),
+                "max_von_mises_nodal": float(cant.solution.von_mises_nodal().max()),
+            },
         },
-        "portal_frame": finfo,
-        "plane_stress_cantilever_Q8_32x4": {
-            "tip_deflection": float(cu[tip, 1]),
-            "tip_deflection_exact": cant.exact.tip_deflection(),
-            "max_von_mises_nodal": float(cant.solution.von_mises_nodal().max()),
-        },
-    })
+    )
 
     fig = plt.figure(figsize=(11, 7.4), constrained_layout=True)
     gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.62])
@@ -87,16 +101,28 @@ def main() -> None:
         ax.plot(*(X[[i, j]] + scale * U[[i, j]]).T, color=col, lw=2.2)
         mid = X[[i, j]].mean(axis=0) + scale * U[[i, j]].mean(axis=0)
         label = "0" if abs(N) < 1e-6 else f"{N / 1e3:+.2f}"
-        ax.text(*mid, label, fontsize=9, ha="center", va="center",
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
+        ax.text(
+            *mid,
+            label,
+            fontsize=9,
+            ha="center",
+            va="center",
+            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85),
+        )
     for k in (1, 2, 3):
         p0 = X[k] + scale * U[k]
         ax.annotate("", xy=p0 - [0, 0.9], xytext=p0, arrowprops=dict(arrowstyle="->", color=BLACK))
-    ax.legend(handles=[Line2D([], [], color=BLUE, lw=2.2, label="tension"),
-                       Line2D([], [], color=ORANGE, lw=2.2, label="compression"),
-                       Line2D([], [], color=BLACK, lw=2.2, label="zero force"),
-                       Line2D([], [], color=GREY, ls=":", label="undeformed")],
-              loc="upper center", ncol=4, fontsize=8.5)
+    ax.legend(
+        handles=[
+            Line2D([], [], color=BLUE, lw=2.2, label="tension"),
+            Line2D([], [], color=ORANGE, lw=2.2, label="compression"),
+            Line2D([], [], color=BLACK, lw=2.2, label="zero force"),
+            Line2D([], [], color=GREY, ls=":", label="undeformed"),
+        ],
+        loc="upper center",
+        ncol=4,
+        fontsize=8.5,
+    )
     ax.set_aspect("equal")
     ax.set_ylim(-1.2, 5.2)
     ax.set_xlabel("x [m]")
@@ -108,8 +134,13 @@ def main() -> None:
     for e in range(len(frame.members)):
         ax.plot(*frame.nodes[frame.members[e]].T, color=GREY, lw=1.0, ls=":")
         ax.plot(*frame.deflected_shape(fres, e, 11, scale).T, color=ORANGE, lw=2.0)
-    ax.annotate("20 kN", xy=(0, 4.0), xytext=(-1.6, 4.0), va="center",
-                arrowprops=dict(arrowstyle="->", color=BLACK))
+    ax.annotate(
+        "20 kN",
+        xy=(0, 4.0),
+        xytext=(-1.6, 4.0),
+        va="center",
+        arrowprops=dict(arrowstyle="->", color=BLACK),
+    )
     ax.text(3.0, 4.65, "15 kN/m", ha="center", va="bottom")
     for xq in np.linspace(0.3, 5.7, 7):
         ax.annotate("", xy=(xq, 4.05), xytext=(xq, 4.6), arrowprops=dict(arrowstyle="->", lw=0.8))
@@ -120,8 +151,10 @@ def main() -> None:
     ax.set_ylim(-0.6, 5.4)
     ax.set_xlabel("x [m]")
     ax.set_ylabel("y [m]")
-    ax.set_title(f"Fixed-base portal frame, deflected shape x{scale:g}\n"
-                 f"eave sway {finfo['eave_sway_mm']:.1f} mm")
+    ax.set_title(
+        f"Fixed-base portal frame, deflected shape x{scale:g}\n"
+        f"eave sway {finfo['eave_sway_mm']:.1f} mm"
+    )
 
     ax = axs[2]
     scale = 0.5
@@ -132,10 +165,13 @@ def main() -> None:
     ax.set_aspect("equal")
     ax.set_xlabel("x / D [-]")
     ax.set_ylabel("y / D [-]")
-    ax.set_title("Plane-stress cantilever (Q8, 32 x 4), tip load P in +y, exact displacements "
-                 "prescribed at the root:\n"
-                 f"von Mises on the deformed mesh (displacements x{scale:g}), L = 8, D = 1, E = 1000, tip deflection "
-                 f"{cu[tip, 1]:.4f} (exact {cant.exact.tip_deflection():.4f})")
+    ax.set_title(
+        "Plane-stress cantilever (Q8, 32 x 4), tip load P in +y, exact displacements "
+        "prescribed at the root:\n"
+        f"von Mises on the deformed mesh (displacements x{scale:g}), "
+        "L = 8, D = 1, E = 1000, tip deflection "
+        f"{cu[tip, 1]:.4f} (exact {cant.exact.tip_deflection():.4f})"
+    )
     cb = fig.colorbar(cs, ax=ax, orientation="horizontal", shrink=0.7, pad=0.02, aspect=40)
     cb.set_label(r"von Mises stress $\sigma_{vM}$ / (P / D) [-]")
     fig.suptitle("Deformed shapes")

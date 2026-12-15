@@ -13,14 +13,14 @@ exact integration count that the element formulations are usually quoted with.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 
 import numpy as np
 
 Rule = tuple[np.ndarray, np.ndarray]
 
 
-@lru_cache(maxsize=None)
+@cache
 def _leggauss(n: int) -> Rule:
     if n < 1:
         raise ValueError("number of Gauss points must be >= 1")

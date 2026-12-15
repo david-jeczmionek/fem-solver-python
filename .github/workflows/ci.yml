@@ -18,6 +18,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
       - name: Test suite (all tests, including every analytical benchmark)
         run: pytest -q
       - name: Validation table

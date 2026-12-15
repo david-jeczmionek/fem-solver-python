@@ -9,8 +9,8 @@ what lets T6/Q8 keep their convergence order on curved domains.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -42,9 +42,7 @@ class Mesh:
         if self.nodes.ndim != 2 or self.nodes.shape[1] != 2:
             raise ValueError("nodes must be an (n, 2) array")
         if self.cells.ndim != 2 or self.cells.shape[1] != self.element.n_nodes:
-            raise ValueError(
-                f"{self.element.name} cells need {self.element.n_nodes} nodes each"
-            )
+            raise ValueError(f"{self.element.name} cells need {self.element.n_nodes} nodes each")
 
     @property
     def n_nodes(self) -> int:

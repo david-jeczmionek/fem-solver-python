@@ -16,8 +16,8 @@ the accuracy evidence is the convergence study, not these tolerances:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Callable
 
 import numpy as np
 
@@ -71,11 +71,19 @@ def pratt_truss() -> list[Check]:
     # in turn (symmetry gives the rest).
     exact = np.array(
         [
-            1.5 * P * a / h, 1.5 * P * a / h, 1.5 * P * a / h, 1.5 * P * a / h,
-            -2 * P * a / h, -2 * P * a / h,
-            -1.5 * P * d / h, -1.5 * P * d / h,
-            P, 0.0, P,
-            0.5 * P * d / h, 0.5 * P * d / h,
+            1.5 * P * a / h,
+            1.5 * P * a / h,
+            1.5 * P * a / h,
+            1.5 * P * a / h,
+            -2 * P * a / h,
+            -2 * P * a / h,
+            -1.5 * P * d / h,
+            -1.5 * P * d / h,
+            P,
+            0.0,
+            P,
+            0.5 * P * d / h,
+            0.5 * P * d / h,
         ]
     )
     err = np.abs(res.axial_force - exact)
@@ -150,11 +158,25 @@ def cantilever_beam() -> list[Check]:
     res = fr.solve({n: (0.0, -P, 0.0)}, {0: (True, True, True)})
     tag = f"{n} beam elements"
     return [
-        Check("Cantilever, tip load", "tip deflection [m]", -res.displacement[n, 1],
-              P * L**3 / (3 * _E * _I), 1e-10, mesh=tag),
-        Check("Cantilever, tip load", "tip slope [rad]", -res.displacement[n, 2],
-              P * L**2 / (2 * _E * _I), 1e-10, mesh=tag),
-        Check("Cantilever, tip load", "root moment [N m]", res.reactions[0, 2], P * L, 1e-10, mesh=tag),
+        Check(
+            "Cantilever, tip load",
+            "tip deflection [m]",
+            -res.displacement[n, 1],
+            P * L**3 / (3 * _E * _I),
+            1e-10,
+            mesh=tag,
+        ),
+        Check(
+            "Cantilever, tip load",
+            "tip slope [rad]",
+            -res.displacement[n, 2],
+            P * L**2 / (2 * _E * _I),
+            1e-10,
+            mesh=tag,
+        ),
+        Check(
+            "Cantilever, tip load", "root moment [N m]", res.reactions[0, 2], P * L, 1e-10, mesh=tag
+        ),
     ]
 
 
@@ -167,11 +189,25 @@ def simply_supported_udl() -> list[Check]:
     M_mid = res.internal_forces(mid, 3)["M"][0]
     tag = f"{n} beam elements"
     return [
-        Check("Simply supported, UDL", "midspan deflection [m]", -res.displacement[mid, 1],
-              5 * w * L**4 / (384 * _E * _I), 1e-10, mesh=tag),
-        Check("Simply supported, UDL", "midspan moment [N m]", M_mid, w * L**2 / 8, 1e-10, mesh=tag),
-        Check("Simply supported, UDL", "end slope [rad]", -res.displacement[0, 2],
-              w * L**3 / (24 * _E * _I), 1e-10, mesh=tag),
+        Check(
+            "Simply supported, UDL",
+            "midspan deflection [m]",
+            -res.displacement[mid, 1],
+            5 * w * L**4 / (384 * _E * _I),
+            1e-10,
+            mesh=tag,
+        ),
+        Check(
+            "Simply supported, UDL", "midspan moment [N m]", M_mid, w * L**2 / 8, 1e-10, mesh=tag
+        ),
+        Check(
+            "Simply supported, UDL",
+            "end slope [rad]",
+            -res.displacement[0, 2],
+            w * L**3 / (24 * _E * _I),
+            1e-10,
+            mesh=tag,
+        ),
     ]
 
 
@@ -182,11 +218,30 @@ def fixed_fixed_beams() -> list[Check]:
     res = fr.solve({}, clamp, [DistributedLoad(e, (0.0, -w)) for e in range(n)])
     tag = f"{n} beam elements"
     checks = [
-        Check("Fixed-fixed, UDL", "end moment [N m]", res.reactions[0, 2], w * L**2 / 12, 1e-10, mesh=tag),
-        Check("Fixed-fixed, UDL", "midspan moment [N m]", res.internal_forces(n // 2, 3)["M"][0],
-              w * L**2 / 24, 1e-10, mesh=tag),
-        Check("Fixed-fixed, UDL", "midspan deflection [m]", -res.displacement[n // 2, 1],
-              w * L**4 / (384 * _E * _I), 1e-10, mesh=tag),
+        Check(
+            "Fixed-fixed, UDL",
+            "end moment [N m]",
+            res.reactions[0, 2],
+            w * L**2 / 12,
+            1e-10,
+            mesh=tag,
+        ),
+        Check(
+            "Fixed-fixed, UDL",
+            "midspan moment [N m]",
+            res.internal_forces(n // 2, 3)["M"][0],
+            w * L**2 / 24,
+            1e-10,
+            mesh=tag,
+        ),
+        Check(
+            "Fixed-fixed, UDL",
+            "midspan deflection [m]",
+            -res.displacement[n // 2, 1],
+            w * L**4 / (384 * _E * _I),
+            1e-10,
+            mesh=tag,
+        ),
     ]
     # Off-centre point load on a single element: exact fixed-end moments Pab^2/L^2, Pa^2b/L^2.
     P, a = 8e3, 1.5
@@ -194,10 +249,22 @@ def fixed_fixed_beams() -> list[Check]:
     one = _beam(1, L)
     r1 = one.solve({}, {0: (True, True, True), 1: (True, True, True)}, [PointLoad(0, a, (0.0, -P))])
     checks += [
-        Check("Fixed-fixed, point load at a = 0.3L", "moment at A [N m]", r1.reactions[0, 2],
-              P * a * b**2 / L**2, 1e-10, mesh="1 beam element"),
-        Check("Fixed-fixed, point load at a = 0.3L", "moment at B [N m]", -r1.reactions[1, 2],
-              P * a**2 * b / L**2, 1e-10, mesh="1 beam element"),
+        Check(
+            "Fixed-fixed, point load at a = 0.3L",
+            "moment at A [N m]",
+            r1.reactions[0, 2],
+            P * a * b**2 / L**2,
+            1e-10,
+            mesh="1 beam element",
+        ),
+        Check(
+            "Fixed-fixed, point load at a = 0.3L",
+            "moment at B [N m]",
+            -r1.reactions[1, 2],
+            P * a**2 * b / L**2,
+            1e-10,
+            mesh="1 beam element",
+        ),
     ]
     return checks
 
@@ -205,12 +272,29 @@ def fixed_fixed_beams() -> list[Check]:
 def propped_cantilever() -> list[Check]:
     L, w, n = 4.0, 2e3, 2
     fr = _beam(n, L)
-    res = fr.solve({}, {0: (True, True, True), n: (False, True, False)},
-                   [DistributedLoad(e, (0.0, -w)) for e in range(n)])
+    res = fr.solve(
+        {},
+        {0: (True, True, True), n: (False, True, False)},
+        [DistributedLoad(e, (0.0, -w)) for e in range(n)],
+    )
     tag = f"{n} beam elements"
     return [
-        Check("Propped cantilever, UDL", "prop reaction [N]", res.reactions[n, 1], 3 * w * L / 8, 1e-10, mesh=tag),
-        Check("Propped cantilever, UDL", "fixed-end moment [N m]", res.reactions[0, 2], w * L**2 / 8, 1e-10, mesh=tag),
+        Check(
+            "Propped cantilever, UDL",
+            "prop reaction [N]",
+            res.reactions[n, 1],
+            3 * w * L / 8,
+            1e-10,
+            mesh=tag,
+        ),
+        Check(
+            "Propped cantilever, UDL",
+            "fixed-end moment [N m]",
+            res.reactions[0, 2],
+            w * L**2 / 8,
+            1e-10,
+            mesh=tag,
+        ),
     ]
 
 
@@ -224,8 +308,16 @@ def inclined_cantilever() -> list[Check]:
     fr = Frame2D(np.outer(x, t), np.column_stack([np.arange(n), np.arange(1, n + 1)]), _E, _A, _I)
     res = fr.solve({n: (*(-P * nrm), 0.0)}, {0: (True, True, True)})
     defl = -res.displacement[n, :2] @ nrm
-    return [Check("Cantilever inclined at 30 deg", "deflection normal to axis [m]", float(defl),
-                  P * L**3 / (3 * _E * _I), 1e-10, mesh=f"{n} beam elements")]
+    return [
+        Check(
+            "Cantilever inclined at 30 deg",
+            "deflection normal to axis [m]",
+            float(defl),
+            P * L**3 / (3 * _E * _I),
+            1e-10,
+            mesh=f"{n} beam elements",
+        )
+    ]
 
 
 # ----------------------------------------------------------- patch tests --
@@ -242,16 +334,40 @@ def patch_tests() -> list[Check]:
         model = Solid2D(mesh, mat)
         bnodes = np.unique(mesh.boundary_edges())
         ub = mesh.nodes[bnodes] @ A.T + c
-        bc = Dirichlet().add(model.dofs(bnodes, "x"), ub[:, 0]).add(model.dofs(bnodes, "y"), ub[:, 1])
+        bc = (
+            Dirichlet()
+            .add(model.dofs(bnodes, "x"), ub[:, 0])
+            .add(model.dofs(bnodes, "y"), ub[:, 1])
+        )
         sol = model.solve(np.zeros(model.n_dofs), bc)
         _, s = sol.gauss_stress()
         err = np.abs(s - sig_exact).max()
         u_err = np.abs(sol.displacement - (mesh.nodes @ A.T + c)).max()
         scale = np.abs(sig_exact).max()
-        out.append(Check(f"Patch test {el}", "max stress error / max stress [-]",
-                         float(err / scale), 0.0, 1e-10, "scaled", 1.0, f"{mesh.n_cells} cells"))
-        out.append(Check(f"Patch test {el}", "max nodal displacement error / max u [-]",
-                         float(u_err / np.abs(ub).max()), 0.0, 1e-10, "scaled", 1.0, f"{mesh.n_cells} cells"))
+        out.append(
+            Check(
+                f"Patch test {el}",
+                "max stress error / max stress [-]",
+                float(err / scale),
+                0.0,
+                1e-10,
+                "scaled",
+                1.0,
+                f"{mesh.n_cells} cells",
+            )
+        )
+        out.append(
+            Check(
+                f"Patch test {el}",
+                "max nodal displacement error / max u [-]",
+                float(u_err / np.abs(ub).max()),
+                0.0,
+                1e-10,
+                "scaled",
+                1.0,
+                f"{mesh.n_cells} cells",
+            )
+        )
     return out
 
 
@@ -271,16 +387,31 @@ def traction_patch_tests() -> list[Check]:
         model = Solid2D(mesh, mat)
 
         def traction(x, n):
-            return np.column_stack([sig[0] * n[:, 0] + sig[2] * n[:, 1],
-                                    sig[2] * n[:, 0] + sig[1] * n[:, 1]])
+            return np.column_stack(
+                [sig[0] * n[:, 0] + sig[2] * n[:, 1], sig[2] * n[:, 0] + sig[1] * n[:, 1]]
+            )
 
         f = model.traction_load(mesh.boundary_edges(), traction)
         far = int(np.argmax(np.abs(mesh.nodes[:, 0] - mesh.nodes[0, 0])))
-        bc = Dirichlet().add(model.dofs([0], "x")).add(model.dofs([0], "y")).add(model.dofs([far], "y"))
+        bc = (
+            Dirichlet()
+            .add(model.dofs([0], "x"))
+            .add(model.dofs([0], "y"))
+            .add(model.dofs([far], "y"))
+        )
         _, s = model.solve(f, bc).gauss_stress()
-        out.append(Check(f"Patch test {el}, edge tractions", "max stress error / max stress [-]",
-                         float(np.abs(s - sig).max() / np.abs(sig).max()), 0.0, 1e-10, "scaled",
-                         1.0, f"{mesh.n_cells} cells"))
+        out.append(
+            Check(
+                f"Patch test {el}, edge tractions",
+                "max stress error / max stress [-]",
+                float(np.abs(s - sig).max() / np.abs(sig).max()),
+                0.0,
+                1e-10,
+                "scaled",
+                1.0,
+                f"{mesh.n_cells} cells",
+            )
+        )
     return out
 
 
@@ -299,11 +430,13 @@ def portal_frame() -> list[Check]:
     # unknowns thB, thC, D; equations: moment equilibrium at B and C, horizontal equilibrium
     # M_BA = 2k/h (2 thB - 3 psi), M_BC = 2k/L (2 thB + thC) - wL^2/12 (clockwise end moments;
     # the fixed-end moment of a downward UDL is anticlockwise at the left end)
-    A_ = np.array([
-        [4 * k / h + 4 * k / L, 2 * k / L, -6 * k / h**2],
-        [2 * k / L, 4 * k / h + 4 * k / L, -6 * k / h**2],
-        [6 * k / h**2, 6 * k / h**2, -24 * k / h**3],
-    ])
+    A_ = np.array(
+        [
+            [4 * k / h + 4 * k / L, 2 * k / L, -6 * k / h**2],
+            [2 * k / L, 4 * k / h + 4 * k / L, -6 * k / h**2],
+            [6 * k / h**2, 6 * k / h**2, -24 * k / h**3],
+        ]
+    )
     b = np.array([w * L**2 / 12, -w * L**2 / 12, -H])
     thB, thC, D = np.linalg.solve(A_, b)
     psi = D / h
@@ -311,8 +444,11 @@ def portal_frame() -> list[Check]:
     m_dc = 2 * k / h * (thC - 3 * psi)
     nodes = [[0, 0], [0, h], [L, h], [L, 0]]
     fr = Frame2D(nodes, [[0, 1], [1, 2], [2, 3]], E, 1e6 * 53.8e-4, I)
-    res = fr.solve({1: (H, 0.0, 0.0)}, {0: (True, True, True), 3: (True, True, True)},
-                   [DistributedLoad(1, (0.0, -w), axes="global")])
+    res = fr.solve(
+        {1: (H, 0.0, 0.0)},
+        {0: (True, True, True), 3: (True, True, True)},
+        [DistributedLoad(1, (0.0, -w), axes="global")],
+    )
     tag = "3 beam elements, A x 1e6"
     name = "Portal frame, eave load and roof UDL (slope-deflection)"
     return [
@@ -352,14 +488,28 @@ def plane_stress_cantilever() -> list[Check]:
         pr = problems.cantilever(el, ny)
         L = pr.exact.L
         tip = problems.node_at(pr.mesh, (L, 0.0))
-        out.append(Check("Plane-stress cantilever vs Timoshenko-Goodier",
-                         f"{el} tip deflection [-]", float(pr.solution.displacement[tip, 1]),
-                         pr.exact.tip_deflection(), tol, mesh=f"{el} {int(round(ny * pr.exact.L / pr.exact.D))} x {ny}"))
+        out.append(
+            Check(
+                "Plane-stress cantilever vs Timoshenko-Goodier",
+                f"{el} tip deflection [-]",
+                float(pr.solution.displacement[tip, 1]),
+                pr.exact.tip_deflection(),
+                tol,
+                mesh=f"{el} {int(round(ny * pr.exact.L / pr.exact.D))} x {ny}",
+            )
+        )
     pr = problems.cantilever("Q8", 4, clamp="full")
     tip = problems.node_at(pr.mesh, (pr.exact.L, 0.0))
-    out.append(Check("Plane-stress cantilever, fully clamped root (reference: Timoshenko-Goodier support)",
-                     "Q8 tip deflection [-]", float(pr.solution.displacement[tip, 1]),
-                     pr.exact.tip_deflection(), 3e-3, mesh="Q8 32 x 4"))
+    out.append(
+        Check(
+            "Plane-stress cantilever, fully clamped root (reference: Timoshenko-Goodier support)",
+            "Q8 tip deflection [-]",
+            float(pr.solution.displacement[tip, 1]),
+            pr.exact.tip_deflection(),
+            3e-3,
+            mesh="Q8 32 x 4",
+        )
+    )
     return out
 
 
@@ -371,22 +521,43 @@ def plate_with_hole_kirsch() -> list[Check]:
     tolerance on Kt checks the model without pretending the plate is infinite.
     """
     out = []
-    pr = problems.plate_uniform_tension(
-        "Q8", n_arc=24, n_radial=40, half_width=20.0
-    )
+    pr = problems.plate_uniform_tension("Q8", n_arc=24, n_radial=40, half_width=20.0)
     s = pr.solution.nodal_stress()
     top = problems.node_at(pr.mesh, (0.0, 1.0))
     side = problems.node_at(pr.mesh, (1.0, 0.0))
     tag = f"Q8, 24 x 40 per block ({pr.mesh.n_cells:,} cells)"
-    out.append(Check("Plate with hole, W/a = 20, uniform tension (reference: infinite plate)", "Kt = sxx(0, a) / s0 [-]",
-                     float(s[top, 0]), 3.0, 2e-2, mesh=tag))
-    out.append(Check("Plate with hole, W/a = 20, uniform tension (reference: infinite plate)", "syy(a, 0) / s0 [-]",
-                     float(s[side, 1]), -1.0, 3e-2, mesh=tag))
+    out.append(
+        Check(
+            "Plate with hole, W/a = 20, uniform tension (reference: infinite plate)",
+            "Kt = sxx(0, a) / s0 [-]",
+            float(s[top, 0]),
+            3.0,
+            2e-2,
+            mesh=tag,
+        )
+    )
+    out.append(
+        Check(
+            "Plate with hole, W/a = 20, uniform tension (reference: infinite plate)",
+            "syy(a, 0) / s0 [-]",
+            float(s[side, 1]),
+            -1.0,
+            3e-2,
+            mesh=tag,
+        )
+    )
     pr = problems.kirsch_exact_traction("Q8", 16)
     top = problems.node_at(pr.mesh, (0.0, 1.0))
-    out.append(Check("Plate with hole, Kirsch tractions on boundary", "Kt = sxx(0, a) / s0 [-]",
-                     float(pr.solution.nodal_stress()[top, 0]), 3.0, 5e-3,
-                     mesh=f"Q8, 16 x 16 per block ({pr.mesh.n_cells} cells)"))
+    out.append(
+        Check(
+            "Plate with hole, Kirsch tractions on boundary",
+            "Kt = sxx(0, a) / s0 [-]",
+            float(pr.solution.nodal_stress()[top, 0]),
+            3.0,
+            5e-3,
+            mesh=f"Q8, 16 x 16 per block ({pr.mesh.n_cells} cells)",
+        )
+    )
     return out
 
 
@@ -399,14 +570,38 @@ def lame_cylinder() -> list[Check]:
     u = pr.solution.displacement
     tag = "Q8 16 x 32, plane strain"
     return [
-        Check("Thick cylinder (Lamé), internal pressure", "u_r at r = a [-]",
-              float(u[inner, 0]), float(ex.radial_displacement(ex.a)), 1e-6, mesh=tag),
-        Check("Thick cylinder (Lamé), internal pressure", "u_r at r = b [-]",
-              float(u[outer, 0]), float(ex.radial_displacement(ex.b)), 1e-6, mesh=tag),
-        Check("Thick cylinder (Lamé), internal pressure", "hoop stress at r = a [-]",
-              float(s[inner, 1]), float(ex.hoop_stress(ex.a)), 3e-3, mesh=tag),
-        Check("Thick cylinder (Lamé), internal pressure", "radial stress at r = a [-]",
-              float(s[inner, 0]), -ex.p, 1e-2, mesh=tag),
+        Check(
+            "Thick cylinder (Lamé), internal pressure",
+            "u_r at r = a [-]",
+            float(u[inner, 0]),
+            float(ex.radial_displacement(ex.a)),
+            1e-6,
+            mesh=tag,
+        ),
+        Check(
+            "Thick cylinder (Lamé), internal pressure",
+            "u_r at r = b [-]",
+            float(u[outer, 0]),
+            float(ex.radial_displacement(ex.b)),
+            1e-6,
+            mesh=tag,
+        ),
+        Check(
+            "Thick cylinder (Lamé), internal pressure",
+            "hoop stress at r = a [-]",
+            float(s[inner, 1]),
+            float(ex.hoop_stress(ex.a)),
+            3e-3,
+            mesh=tag,
+        ),
+        Check(
+            "Thick cylinder (Lamé), internal pressure",
+            "radial stress at r = a [-]",
+            float(s[inner, 0]),
+            -ex.p,
+            1e-2,
+            mesh=tag,
+        ),
     ]
 
 

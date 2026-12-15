@@ -70,8 +70,12 @@ def test_geometric_breaks():
 
 def test_orientation_is_fixed_for_clockwise_mapping():
     # mirror mapping x -> -x flips orientation; the generator must repair it
-    m = fm.mapped_mesh(lambda p: np.column_stack([-p[:, 0], p[:, 1]]),
-                       np.linspace(0, 1, 3), np.linspace(0, 1, 3), "Q8")
+    m = fm.mapped_mesh(
+        lambda p: np.column_stack([-p[:, 0], p[:, 1]]),
+        np.linspace(0, 1, 3),
+        np.linspace(0, 1, 3),
+        "Q8",
+    )
     g = geometry(m, m.element.stiffness_rule)
     assert np.all(g.detJ > 0)
 

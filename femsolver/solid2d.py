@@ -10,8 +10,8 @@ Degrees of freedom are interleaved per node: dof ``2*i`` is u_x of node i and
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
 import scipy.sparse as sp
@@ -188,7 +188,7 @@ class Solid2D:
         return t
 
     # --------------------------------------------------------------- solve --
-    def solve(self, f: np.ndarray, bc: Dirichlet) -> "Solution":
+    def solve(self, f: np.ndarray, bc: Dirichlet) -> Solution:
         u, r = solve_linear(self.stiffness(), f, bc)
         return Solution(self, u, r, f)
 

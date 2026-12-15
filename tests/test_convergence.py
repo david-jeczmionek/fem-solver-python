@@ -52,7 +52,9 @@ def test_absolute_error_matches_committed_result():
     import json
     from pathlib import Path
 
-    stored = json.loads((Path(__file__).parents[1] / "results" / "convergence_cantilever.json").read_text())
+    stored = json.loads(
+        (Path(__file__).parents[1] / "results" / "convergence_cantilever.json").read_text()
+    )
     row = next(r for r in stored["rows"]["Q8"] if r["ny"] == 4)
     new = cantilever_study("Q8", [4])[0]
     # The error norms are about 3e-6, so solver round-off, which differs between BLAS builds

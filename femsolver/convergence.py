@@ -152,8 +152,15 @@ def aspect_ratio_study(element: str, aspects: list[int], ny: int = 2) -> list[di
         pr = problems.cantilever(element, ny, nx=nx)
         tip = problems.node_at(pr.mesh, (pr.exact.L, 0.0))
         v = float(pr.solution.displacement[tip, 1])
-        rows.append({"element": element, "ny": ny, "nx": nx, "aspect_ratio": a,
-                     "tip_over_exact": v / pr.exact.tip_deflection()})
+        rows.append(
+            {
+                "element": element,
+                "ny": ny,
+                "nx": nx,
+                "aspect_ratio": a,
+                "tip_over_exact": v / pr.exact.tip_deflection(),
+            }
+        )
     return rows
 
 
@@ -165,6 +172,13 @@ def incompressibility_study(element: str, nus: list[float], n_r: int = 16) -> li
         i = problems.node_at(pr.mesh, (pr.exact.a, 0.0))
         u = float(pr.solution.displacement[i, 0])
         ref = float(pr.exact.displacement(np.array([[pr.exact.a, 0.0]]))[0, 0])
-        rows.append({"element": element, "nu": nu, "n_r": n_r, "n_theta": 2 * n_r,
-                     "u_r_a_rel_error": abs(u - ref) / abs(ref)})
+        rows.append(
+            {
+                "element": element,
+                "nu": nu,
+                "n_r": n_r,
+                "n_theta": 2 * n_r,
+                "u_r_a_rel_error": abs(u - ref) / abs(ref),
+            }
+        )
     return rows

@@ -88,6 +88,7 @@ python3.11 -m venv .venv
 # (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
 make all          # tests + verification + convergence + plate + structures (about 2.5 minutes)
 make test         # pytest only (133 tests, about 3 to 5 s warm)
+make lint         # ruff check and format check
 ```
 
 Rerunning rewrites the timing fields in `results/*.json`; all other values are reproduced.
@@ -114,7 +115,7 @@ bc = fs.Dirichlet()
 bc.add(model.dofs(mesh.nodes_where(lambda x: np.isclose(x[:, 0], 0.0)), "x"))
 bc.add(model.dofs(mesh.nodes_where(lambda x: np.isclose(x[:, 1], 0.0)), "y"))
 sol = model.solve(f, bc)
-stress = sol.nodal_stress()          # (n_nodes, 3): sxx, syy, sxy
+stress = sol.nodal_stress()  # (n_nodes, 3): sxx, syy, sxy
 vm = sol.von_mises_nodal()
 ```
 

@@ -56,7 +56,11 @@ class TimoshenkoCantilever:
         P, L, D, I = self.P, self.L, self.D, self.I
         X, Y = x[:, 0], x[:, 1]
         ux = -P * Y / (6 * E * I) * ((6 * L - 3 * X) * X + (2 + nu) * (Y**2 - D**2 / 4))
-        uy = P / (6 * E * I) * (3 * nu * Y**2 * (L - X) + (4 + 5 * nu) * D**2 * X / 4 + (3 * L - X) * X**2)
+        uy = (
+            P
+            / (6 * E * I)
+            * (3 * nu * Y**2 * (L - X) + (4 + 5 * nu) * D**2 * X / 4 + (3 * L - X) * X**2)
+        )
         return np.column_stack([ux, uy])
 
     def stress(self, x: np.ndarray) -> np.ndarray:

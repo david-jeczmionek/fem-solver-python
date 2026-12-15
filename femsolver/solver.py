@@ -41,7 +41,7 @@ class Dirichlet:
     def __init__(self) -> None:
         self._values: dict[int, float] = {}
 
-    def add(self, dofs: np.ndarray | int, values: np.ndarray | float = 0.0) -> "Dirichlet":
+    def add(self, dofs: np.ndarray | int, values: np.ndarray | float = 0.0) -> Dirichlet:
         dofs = np.atleast_1d(np.asarray(dofs, dtype=np.int64))
         values = np.broadcast_to(np.asarray(values, dtype=float), dofs.shape)
         for d, v in zip(dofs.tolist(), values.tolist()):
@@ -63,9 +63,7 @@ class Dirichlet:
         return len(self._values)
 
 
-def solve_linear(
-    K: sp.spmatrix, f: np.ndarray, bc: Dirichlet
-) -> tuple[np.ndarray, np.ndarray]:
+def solve_linear(K: sp.spmatrix, f: np.ndarray, bc: Dirichlet) -> tuple[np.ndarray, np.ndarray]:
     """Solve K u = f with prescribed dofs by partitioning into free (f) and constrained (c).
 
         K_ff u_f = f_f - K_fc u_c,    r = K u - f   (non-zero only on constrained dofs)

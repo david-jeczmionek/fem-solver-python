@@ -37,7 +37,9 @@ def test_truss_mechanism_detected():
     nodes = [[0, 0], [1, 0], [1, 1], [0, 1]]
     members = [[0, 1], [1, 2], [2, 3], [3, 0]]
     with pytest.raises(fs.SingularStiffnessError):
-        fs.Truss(nodes, members, 1.0, 1.0).solve({2: (1.0, 0.0)}, {0: (True, True), 1: (False, True)})
+        fs.Truss(nodes, members, 1.0, 1.0).solve(
+            {2: (1.0, 0.0)}, {0: (True, True), 1: (False, True)}
+        )
 
 
 def test_truss_reactions_balance():
@@ -71,8 +73,11 @@ def test_global_and_local_distributed_loads_agree_on_horizontal_member():
 def test_internal_moment_diagram_matches_end_forces():
     L, w = 4.0, 3.0
     fr = fs.Frame2D([[0, 0], [L, 0]], [[0, 1]], 1e4, 1.0, 1.0)
-    res = fr.solve({}, {0: (True, True, False), 1: (False, True, False)},
-                   [fs.DistributedLoad(0, (0.0, -w)), fs.PointLoad(0, 1.0, (0.0, -2.0), moment=0.5)])
+    res = fr.solve(
+        {},
+        {0: (True, True, False), 1: (False, True, False)},
+        [fs.DistributedLoad(0, (0.0, -w)), fs.PointLoad(0, 1.0, (0.0, -2.0), moment=0.5)],
+    )
     d = res.internal_forces(0, 401)
     # end moments of a simply supported member are zero
     assert d["M"][0] == pytest.approx(0.0, abs=1e-10)
@@ -87,8 +92,9 @@ def test_internal_moment_diagram_matches_end_forces():
 def test_support_settlement_gives_axial_force():
     L, EA = 2.0, 100.0
     fr = fs.Frame2D([[0, 0], [L, 0]], [[0, 1]], EA, 1.0, 1.0)
-    res = fr.solve({}, {0: (True, True, True), 1: (True, True, True)},
-                   settlements={1: (0.01, 0.0, 0.0)})
+    res = fr.solve(
+        {}, {0: (True, True, True), 1: (True, True, True)}, settlements={1: (0.01, 0.0, 0.0)}
+    )
     assert res.internal_forces(0)["N"][0] == pytest.approx(EA * 0.01 / L)
 
 
@@ -103,7 +109,9 @@ def test_portal_frame_global_equilibrium():
     assert Rx == pytest.approx(-4.0)
     assert Ry == pytest.approx(10.0 * L)
     # moments about node 0 of reactions + applied loads vanish
-    m_react = np.sum(np.array(nodes)[:, 0] * res.reactions[:, 1] - np.array(nodes)[:, 1] * res.reactions[:, 0])
+    m_react = np.sum(
+        np.array(nodes)[:, 0] * res.reactions[:, 1] - np.array(nodes)[:, 1] * res.reactions[:, 0]
+    )
     m_applied = -4.0 * h - 10.0 * L * L / 2
     assert m_react + Mz + m_applied == pytest.approx(0.0, abs=1e-8)
 
