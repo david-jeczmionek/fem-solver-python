@@ -6,7 +6,7 @@ export OPENBLAS_NUM_THREADS ?= 3
 export MPLBACKEND ?= Agg
 
 .DEFAULT_GOAL := help
-.PHONY: help all install lint test validation convergence elements estimator plate structures clean
+.PHONY: help all install lint test validation convergence elements estimator plate structures gmsh-meshes clean
 
 help:  ## List the available targets
 	@grep -E '^[a-z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -43,6 +43,10 @@ plate:  ## Plate with a circular hole vs Kirsch
 
 structures:  ## Truss, frame and cantilever deformed-shape figures
 	$(PY) examples/structures.py
+
+gmsh-meshes:  ## Rewrite tests/meshes/*.msh with Gmsh (needs Docker, dolfinx/dolfinx:v0.10.0)
+	docker run --rm --network none --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR)":/work \
+		-w /work dolfinx/dolfinx:v0.10.0 python3 examples/make_gmsh_meshes.py
 
 clean:  ## Remove caches and build artefacts
 	rm -rf .pytest_cache .ruff_cache build *.egg-info

@@ -76,7 +76,7 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 - **Loads.** Consistent nodal loads `f = int N^T t dS` for edge tractions (constant, callable `t(x, n)`, pressure, or an exact stress field `sigma n`) and `f = int N^T b dA` for body forces; member distributed (linear) and concentrated loads for frames.
 - **Assembly and solve.** All element matrices of a mesh are built in one `einsum` per quadrature rule and scattered as COO triplets. Dirichlet conditions are applied by partitioning, `K_ff u_f = f_f - K_fc u_c`, solved with SuperLU; reactions are `K u - f` on the constrained dofs. A singular `K_ff` (mechanism or unrestrained rigid-body mode) raises `SingularStiffnessError`. Three checks catch it: an exactly singular factorisation, a large solve residual, and a probe that solves for a fixed random vector, which finds rigid-body modes that the load does not excite.
 - **Post-processing.** Stresses at Gauss points, extrapolated to nodes with a polynomial fitted through the Gauss values and averaged over elements; von Mises with `sigma_zz = nu (sigma_xx + sigma_yy)` in plane strain; frame diagrams of axial force N, shear V and bending moment M including member loads; energy-norm error from the exact stress field and L2 error from the exact displacement field. The deflected shape of a frame member is the Hermite interpolation of its end displacements: exact along an unloaded member, but exact only at the end nodes of a member that carries a load, because the particular solution of the member load is not added.
-- **Meshes.** Structured grids on [0, 1]^2 pushed through a mapping: rectangle, annulus sector, and a two-block quarter plate with a hole; and a rectangle of trapezoids for the distorted-mesh study. Quadratic mid-side nodes come from the same mapping, so they sit on the arcs. The hole mesh is graded so the first ring of elements is roughly square. A mesh size h is the side of the square cell with the mean cell area, with two triangles per cell.
+- **Meshes.** Structured grids on [0, 1]^2 pushed through a mapping: rectangle, annulus sector, and a two-block quarter plate with a hole; and a rectangle of trapezoids for the distorted-mesh study. Unstructured 2D meshes are read from Gmsh `.msh` files (ASCII formats 2.2 and 4.1, `femsolver/gmsh_io.py`), with physical curves returned as boundary edges oriented for traction loads; the test meshes in `tests/meshes/` were written by Gmsh 4.14 (`make gmsh-meshes`). Quadratic mid-side nodes come from the same mapping, so they sit on the arcs. The hole mesh is graded so the first ring of elements is roughly square. A mesh size h is the side of the square cell with the mean cell area, with two triangles per cell.
 
 ## Verification
 
@@ -173,9 +173,10 @@ femsolver/
   benchmarks.py        verification cases with tolerances
   convergence.py       convergence, locking and clamping studies, rate fitting
   recovery.py          superconvergent patch recovery, Zienkiewicz-Zhu error estimator
+  gmsh_io.py           reader for 2D Gmsh .msh files
   plotting.py          mesh / contour helpers (matplotlib)
 examples/              scripts behind every JSON file and figure
-tests/                 pytest suite (run in CI)
+tests/                 pytest suite (run in CI); tests/meshes/ Gmsh test meshes
 results/               raw outputs (JSON, Markdown table)
 docs/images/           figures
 docs/verification.md   full verification set-ups and the list of other tests
@@ -188,7 +189,7 @@ docs/verification.md   full verification set-ups and the list of other tests
 - Full integration only. Q4 and T3 are over-stiff in bending and lock with elongated elements, and T3, Q4 and T6 lock volumetrically in plane strain near nu = 0.5 (numbers above); QM6 is the one locking-free element. Plane strain is verified at nu = 0.3 only. No B-bar, reduced-integration or mixed elements.
 - Q8 (serendipity) drops to order 1 on meshes of trapezoids (above); only that one kind of distortion is tested.
 - Euler-Bernoulli frames: no shear deformation, no member releases (hinges), no second-order effects.
-- One element type per mesh; structured mapped meshes only (no unstructured mesher, no import of external meshes).
+- One element type per mesh. The only mesher is the structured mapped one; unstructured meshes have to come from Gmsh files.
 - Direct sparse solve only (SuperLU with its default ordering). The largest runs here (185,730 to 264,450 dofs) take 16 to 22 s each; much larger models would need a sparse Cholesky factorisation or an iterative solver.
 - `Solution.nodal_stress` is Gauss-point extrapolation plus averaging; SPR and the ZZ error estimator are separate (`femsolver/recovery.py`) and drive no adaptive refinement.
 - The T6 L2 rate at the finest cantilever mesh was not separated from round-off in the solve (see above).
