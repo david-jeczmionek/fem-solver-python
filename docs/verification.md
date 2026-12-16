@@ -105,3 +105,32 @@ singular-stiffness detection (mechanisms, free bodies, roller-only supports), fr
 of a 3D truss, self-consistency of the analytical solutions (strain from the displacement field
 equals compliance times stress, zero divergence, boundary conditions), absolute values of the
 energy and L2 error norms, and convergence rates on small meshes.
+
+## Cross-check against DOLFINx
+
+`make dolfinx` (`examples/dolfinx_crosscheck.py`, run in the `dolfinx/dolfinx:v0.10.0` image
+with no network) passes femsolver meshes to DOLFINx 0.10 and solves the same problems there,
+with the same polynomial spaces (Q8 is DOLFINx's serendipity S2, the same 8-dimensional space
+with integral-moment edge dofs) and, on the non-affine cells, the same Gauss rules. It writes
+`results/dolfinx_crosscheck.json`; `tests/test_dolfinx_crosscheck.py` re-solves the femsolver
+side on the test machine and compares it with the stored DOLFINx values. Compared quantities:
+the compliance f . u (twice the strain energy) and one nodal displacement, v at (L, D/2) on the
+cantilever and u_r at (a, 0) on the cylinder.
+
+| Problem, mesh | Element (DOLFINx element) | dofs | Relative difference, compliance / displacement |
+|---|---|---|---|
+| cantilever, fully clamped, rectangles 32 x 4 | T3 (Lagrange P1) | 330 | 3.5e-12 / 3.5e-12 |
+| cantilever, fully clamped, rectangles 32 x 4 | Q4 (Lagrange Q1) | 330 | 4.6e-12 / 4.6e-12 |
+| cantilever, fully clamped, rectangles 32 x 4 | T6 (Lagrange P2) | 1170 | 1.7e-11 / 1.7e-11 |
+| cantilever, fully clamped, rectangles 32 x 4 | Q8 (serendipity S2) | 914 | 2.1e-11 / 2.1e-11 |
+| cantilever, fully clamped, rectangles 32 x 4 | Q9 (Lagrange Q2) | 1170 | 1.9e-12 / 2.0e-12 |
+| cantilever, fully clamped, trapezoids 32 x 4 | T3 (Lagrange P1) | 330 | 5.4e-12 / 5.4e-12 |
+| cantilever, fully clamped, trapezoids 32 x 4 | Q4 (Lagrange Q1) | 330 | 5.0e-12 / 5.0e-12 |
+| cantilever, fully clamped, trapezoids 32 x 4 | T6 (Lagrange P2) | 1170 | 2.1e-11 / 2.1e-11 |
+| cantilever, fully clamped, trapezoids 32 x 4 | Q8 (serendipity S2) | 914 | 2.3e-11 / 2.3e-11 |
+| cantilever, fully clamped, trapezoids 32 x 4 | Q9 (Lagrange Q2) | 1170 | 2.9e-11 / 2.9e-11 |
+| Lamé cylinder, plane strain, curved T6 (P2 geometry), 8 x 16 | T6 (Lagrange P2) | 1122 | 1.6e-14 / 1.3e-13 |
+
+The largest difference is 2.9e-11, round-off of the two direct solves. The Q8 rows on the
+trapezoids show that the order loss of the distorted-mesh study is a property of the serendipity
+space, not of this implementation.

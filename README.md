@@ -10,6 +10,7 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 | Trusses, beams, patch tests (displacements and edge tractions) | error <= 3.5e-13 (relative for beams; scaled by the applied load for truss member forces and patch tests) | `results/validation.json` |
 | Energy-norm rate, cantilever, T3 / Q4 / T6 / Q8 (theory 1 / 1 / 2 / 2) | 0.995 / 0.999 / 1.993 / 2.000 | `results/convergence_cantilever.json` |
 | L2 (root-mean-square) displacement rate, cantilever, same order (theory 2 / 2 / 3 / 3) | 1.991 / 1.999 / 3.234 / 3.028 (T6: 3.03 at the finest step, see below) | `results/convergence_cantilever.json` |
+| Same discrete problems solved by DOLFINx 0.10 (11 cases: T3, Q4, T6, Q9, and Q8 as serendipity S2, on rectangles, trapezoids and curved cells) | relative difference <= 2.9e-11 | `results/dolfinx_crosscheck.json` |
 | Stress concentration factor Kt = sxx(0, a) / s0 of a square plate with a hole, W/a = 40 (plate half-width over hole radius), Q8 48 x 80 mesh (Kirsch: 3) | 3.006 | `results/plate_with_hole.json` |
 
 ![Mesh convergence on the cantilever](docs/images/convergence_cantilever.png)
@@ -51,7 +52,7 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
   | Q8 | 1.000 / 1.000 / 0.997 / 0.968 | 1.6e-7 / 4.1e-6 / 4.1e-5 / 4.1e-4 |
   | Q9 | 1.000 / 1.000 / 0.997 / 0.969 | 2.8e-7 / 4.2e-6 / 4.2e-5 / 4.1e-4 |
 
-- **On distorted meshes Q8 loses an order; Q9 and T6 do not.** On a cantilever mesh of trapezoids that stay trapezoids under refinement, serendipity Q8 falls to energy rate 0.97 against 1.96 for Q9, as Arnold, Boffi and Falk (2002) predict; T6 and the linear elements keep their orders. Set-up, table and figure in [`docs/elements.md`](docs/elements.md).
+- **On distorted meshes Q8 loses an order; Q9 and T6 do not.** On a cantilever mesh of trapezoids that stay trapezoids under refinement, serendipity Q8 falls to energy rate 0.97 against 1.96 for Q9, as Arnold, Boffi and Falk (2002) predict; T6 and the linear elements keep their orders. DOLFINx's serendipity element gives the same Q8 solution on these trapezoids (to 2.3e-11), so the loss belongs to the element space, not to this code. Set-up, table and figure in [`docs/elements.md`](docs/elements.md).
 
 - **Finite plates are not Kirsch plates.** Kt = sxx(0, a) / s0 on the 48 x 80 Q8 mesh (48 x 80 elements per block, 7,680 cells, 46,786 dofs), from `results/plate_with_hole.json`:
 
@@ -134,6 +135,7 @@ behind the committed files are in each file's `environment` field.
 |---|---|---|---|
 | 46 / 46 closed-form checks, truss, beam and patch-test errors | `make validation` | `results/validation.json` | about 1 s |
 | Convergence rates (cantilever, Lamé, Kirsch), locking and clamping studies, convergence figures | `make convergence` | `results/convergence_*.json`, `results/locking.json`, `results/cantilever_full_clamp.json`, `docs/images/convergence_*.png` | about 100 s |
+| Cross-check against DOLFINx (needs Docker and the `dolfinx/dolfinx:v0.10.0` image) | `make dolfinx` | `results/dolfinx_crosscheck.json` | under a minute |
 | Q9 and QM6: trapezoidal-mesh convergence and locking | `make elements` | `results/distorted_mesh.json`, `results/locking_qm6_q9.json`, `docs/images/distorted_mesh.png` | a few minutes |
 | SPR stress recovery and ZZ error estimator: effectivity indices, wall stresses | `make estimator` | `results/error_estimator.json`, `docs/images/error_estimator.png` | a few minutes |
 | Stress concentration factor of the plate with a hole, stress figure | `make plate` | `results/plate_with_hole.json`, `docs/images/plate_hole_stress.png` | about 35 s |

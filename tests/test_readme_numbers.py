@@ -353,3 +353,32 @@ def test_readme_summarises_the_recovery_results():
     assert (
         f"cuts the two errors to {sci(q8['hoop_error_rel_spr'])} and {sci(q8['radial_error_rel_spr'])}"
     ) in README
+
+
+def dolfinx_claims() -> tuple[list[str], list[str]]:
+    """(fragments of docs/verification.md, fragments of README.md) from the DOLFINx cross-check."""
+    rows = load("dolfinx_crosscheck")["rows"]
+    worst = max(max(r["compliance_rel_diff"], r["displacement_rel_diff"]) for r in rows)
+    doc = [
+        f"| {r['problem']}, {r['mesh']} | {r['element']} ({r['dolfinx_element']}) | "
+        f"{r['n_dofs_dolfinx']} | {sci(r['compliance_rel_diff'])} / {sci(r['displacement_rel_diff'])} |"
+        for r in rows
+    ]
+    doc.append(f"The largest difference is {sci(worst)}")
+    q8 = next(r for r in rows if r["element"] == "Q8" and r["mesh"].startswith("trapezoids"))
+    readme = [
+        f"| relative difference <= {sci(worst)} |",
+        f"to {sci(max(q8['compliance_rel_diff'], q8['displacement_rel_diff']))}",
+        f"({len(rows)} cases:",
+    ]
+    return doc, readme
+
+
+@pytest.mark.parametrize("fragment", dolfinx_claims()[0], ids=lambda f: f[:60])
+def test_verification_doc_quotes_the_dolfinx_results(fragment):
+    assert fragment in (ROOT / "docs" / "verification.md").read_text()
+
+
+@pytest.mark.parametrize("fragment", dolfinx_claims()[1], ids=lambda f: f[:60])
+def test_readme_quotes_the_dolfinx_results(fragment):
+    assert fragment in README
