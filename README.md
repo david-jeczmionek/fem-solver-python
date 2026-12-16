@@ -67,7 +67,7 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 
 *Left: sxx near the hole at W/a = 20. Middle: sxx along x = 0 against Kirsch. Right: Kt against W/a for the square plate and the long strip, with Heywood's fit.*
 
-- **Nodal stresses at boundaries are the weakest output.** At the inner wall of the cylinder the Q8 16 x 32 hoop stress is off by 0.1% and the radial stress by 0.4%, while the displacements are within 2e-7. Stresses are extrapolated from Gauss points and averaged, with no superconvergent patch recovery.
+- **Nodal stresses at boundaries are the weakest output.** At the inner wall of the cylinder the Q8 16 x 32 hoop stress is off by 0.1% and the radial stress by 0.4%, while the displacements are within 2e-7. These are Gauss-point stresses extrapolated and averaged; superconvergent patch recovery (SPR) cuts the two errors to 4.9e-4 and 7.9e-4. The Zienkiewicz-Zhu error estimate built on it is within 2.6% of the true energy-norm error on the finest meshes of all three test problems, for all six elements ([`docs/recovery.md`](docs/recovery.md)).
 
 ## Method
 
@@ -118,7 +118,7 @@ cd fem-solver-python
 python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 # (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
-make all          # tests + verification + convergence + elements + plate + structures
+make all          # tests + verification + convergence + elements + estimator + plate + structures
 make test         # pytest only, about 3 to 5 s warm
 make lint         # ruff check and format check
 ```
@@ -135,6 +135,7 @@ behind the committed files are in each file's `environment` field.
 | 46 / 46 closed-form checks, truss, beam and patch-test errors | `make validation` | `results/validation.json` | about 1 s |
 | Convergence rates (cantilever, Lamé, Kirsch), locking and clamping studies, convergence figures | `make convergence` | `results/convergence_*.json`, `results/locking.json`, `results/cantilever_full_clamp.json`, `docs/images/convergence_*.png` | about 100 s |
 | Q9 and QM6: trapezoidal-mesh convergence and locking | `make elements` | `results/distorted_mesh.json`, `results/locking_qm6_q9.json`, `docs/images/distorted_mesh.png` | a few minutes |
+| SPR stress recovery and ZZ error estimator: effectivity indices, wall stresses | `make estimator` | `results/error_estimator.json`, `docs/images/error_estimator.png` | a few minutes |
 | Stress concentration factor of the plate with a hole, stress figure | `make plate` | `results/plate_with_hole.json`, `docs/images/plate_hole_stress.png` | about 35 s |
 | Truss and frame examples, deformed-shape figure | `make structures` | `results/structures.json`, `docs/images/deformed_shapes.png` | about 1 s |
 | Everything above plus the test suite | `make all` | all of the above | the sum of the rows above |
@@ -171,6 +172,7 @@ femsolver/
   problems.py          set-ups shared by tests, examples and the study
   benchmarks.py        verification cases with tolerances
   convergence.py       convergence, locking and clamping studies, rate fitting
+  recovery.py          superconvergent patch recovery, Zienkiewicz-Zhu error estimator
   plotting.py          mesh / contour helpers (matplotlib)
 examples/              scripts behind every JSON file and figure
 tests/                 pytest suite (run in CI)
@@ -188,7 +190,7 @@ docs/verification.md   full verification set-ups and the list of other tests
 - Euler-Bernoulli frames: no shear deformation, no member releases (hinges), no second-order effects.
 - One element type per mesh; structured mapped meshes only (no unstructured mesher, no import of external meshes).
 - Direct sparse solve only (SuperLU with its default ordering). The largest runs here (185,730 to 264,450 dofs) take 16 to 22 s each; much larger models would need a sparse Cholesky factorisation or an iterative solver.
-- Stress recovery is Gauss-point extrapolation plus averaging; no superconvergent patch recovery or error estimator for adaptivity.
+- `Solution.nodal_stress` is Gauss-point extrapolation plus averaging; SPR and the ZZ error estimator are separate (`femsolver/recovery.py`) and drive no adaptive refinement.
 - The T6 L2 rate at the finest cantilever mesh was not separated from round-off in the solve (see above).
 
 ## Data sources and licences
@@ -208,7 +210,7 @@ No external data is used; every reference value comes from a closed-form solutio
 - D. N. Arnold, D. Boffi, R. S. Falk. Approximation by quadrilateral finite elements. *Mathematics of Computation* 71 (2002) 909-922.
 - E. L. Wilson, R. L. Taylor, W. P. Doherty, J. Ghaboussi. Incompatible displacement models. In *Numerical and Computer Methods in Structural Mechanics*, Academic Press, 1973, 43-57.
 - R. L. Taylor, P. J. Beresford, E. L. Wilson. A non-conforming element for stress analysis. *Int. J. Numer. Meth. Eng.* 10 (1976) 1211-1219.
-- O. C. Zienkiewicz, J. Z. Zhu. The superconvergent patch recovery and a posteriori error estimates. *Int. J. Numer. Meth. Eng.* 33 (1992) 1331-1364 (the recovery method that is not implemented).
+- O. C. Zienkiewicz, J. Z. Zhu. The superconvergent patch recovery and a posteriori error estimates. Part 1: The recovery technique. *Int. J. Numer. Meth. Eng.* 33 (1992) 1331-1364.
 
 ## Licence
 

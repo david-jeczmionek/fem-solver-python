@@ -6,12 +6,12 @@ export OPENBLAS_NUM_THREADS ?= 3
 export MPLBACKEND ?= Agg
 
 .DEFAULT_GOAL := help
-.PHONY: help all install lint test validation convergence elements plate structures clean
+.PHONY: help all install lint test validation convergence elements estimator plate structures clean
 
 help:  ## List the available targets
 	@grep -E '^[a-z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-all: test validation convergence elements plate structures  ## Tests, validation table, convergence study, figures
+all: test validation convergence elements estimator plate structures  ## Tests, validation table, convergence study, figures
 
 install:  ## Create .venv and install the package with the dev extras
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "need Python >= 3.11, got " + sys.version.split()[0])'
@@ -34,6 +34,9 @@ convergence:  ## Mesh-convergence studies and figures
 
 elements:  ## Q9 / QM6: trapezoidal meshes and locking
 	$(PY) examples/element_study.py
+
+estimator:  ## Patch recovery and the ZZ error estimator: effectivity indices
+	$(PY) examples/error_estimator.py
 
 plate:  ## Plate with a circular hole vs Kirsch
 	$(PY) examples/plate_with_hole.py

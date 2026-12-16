@@ -311,3 +311,45 @@ def test_readme_summarises_the_trapezoid_result():
         f"energy rate {fixed(trap['Q8']['rate_energy'], 2)} against "
         f"{fixed(trap['Q9']['rate_energy'], 2)} for Q9"
     ) in README
+
+
+FINEST = ("cantilever_rectangles", "cantilever_trapezoids", "kirsch")
+
+
+def recovery_doc_claims() -> list[str]:
+    """Numbers quoted in docs/recovery.md."""
+    d = load("error_estimator")
+    out = []
+    for e in ALL_ELEMENTS:
+        cells = [
+            f"{fixed(d[k][e][-1]['effectivity'], 3)} ({fixed(d[k][e][-1]['recovered_over_fe_error'], 3)})"
+            for k in FINEST
+        ]
+        out.append(f"| {e} | {' | '.join(cells)} |")
+    for r in d["lame_inner_wall"]["rows"]:
+        out.append(
+            f"| {r['element']} | {sci(r['hoop_error_rel_extrapolated'])} / {sci(r['hoop_error_rel_spr'])} "
+            f"| {sci(r['radial_error_rel_extrapolated'])} / {sci(r['radial_error_rel_spr'])} |"
+        )
+    q8 = d["kirsch"]["Q8"][0]
+    out.append(f"n = {q8['n']}) Q8 overestimates the error by {pct(q8['effectivity'] - 1, 0)}%")
+    return out
+
+
+def readme_recovery_claim(d: dict) -> str:
+    worst_eff = max(abs(d[k][e][-1]["effectivity"] - 1) for k in FINEST for e in ALL_ELEMENTS)
+    return f"within {pct(worst_eff, 1)}% of the true energy-norm error"
+
+
+@pytest.mark.parametrize("fragment", recovery_doc_claims(), ids=lambda f: f[:60])
+def test_recovery_doc_quotes_results(fragment):
+    assert fragment in (ROOT / "docs" / "recovery.md").read_text()
+
+
+def test_readme_summarises_the_recovery_results():
+    d = load("error_estimator")
+    q8 = next(r for r in d["lame_inner_wall"]["rows"] if r["element"] == "Q8")
+    assert readme_recovery_claim(d) in README
+    assert (
+        f"cuts the two errors to {sci(q8['hoop_error_rel_spr'])} and {sci(q8['radial_error_rel_spr'])}"
+    ) in README
