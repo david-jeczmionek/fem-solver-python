@@ -182,7 +182,9 @@ examples/              scripts behind every JSON file and figure
 tests/                 pytest suite (run in CI); tests/meshes/ Gmsh test meshes
 results/               raw outputs (JSON, Markdown table)
 docs/images/           figures
-docs/verification.md   full verification set-ups and the list of other tests
+docs/verification.md   full verification set-ups, other tests, DOLFINx cross-check
+docs/elements.md       Q9, QM6 and the distorted-mesh study
+docs/recovery.md       patch recovery and the error estimator
 ```
 
 ## Limitations
