@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/david-jeczmionek/fem-solver-python/actions/workflows/ci.yml/badge.svg)](https://github.com/david-jeczmionek/fem-solver-python/actions/workflows/ci.yml)
 
-A linear-static finite element (FE) solver written from scratch in numpy and scipy.sparse. It covers 2D and 3D pin-jointed trusses, 2D Euler-Bernoulli frames, and plane stress and plane strain elasticity with 3-node and 6-node triangles (T3, T6) and 4-node and 8-node quadrilaterals (Q4, Q8). All 46 closed-form checks are inside their tolerances, and a mesh-convergence study recovers the theoretical energy-norm orders (1 for T3/Q4, 2 for T6/Q8) on the cantilever and the Lamé cylinder; on the plate with a hole the step rates at the finest mesh are 0.98 to 0.99 and 1.96. `make all` reruns the tests, the verification table, the convergence study and all figures (run times under [Quick start](#quick-start)).
+A linear-static finite element (FE) solver written from scratch in numpy and scipy.sparse: 2D and 3D trusses, 2D Euler-Bernoulli frames, and plane stress and plane strain with T3, T6, Q4, Q8, Q9 and QM6 elements. Every result below comes from a committed file in `results/` and is rerun by `make all` (run times under [Quick start](#quick-start)).
 
 | Result | Value | Source |
 |---|---|---|
@@ -10,6 +10,7 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 | Trusses, beams, patch tests (displacements and edge tractions) | error <= 3.5e-13 (relative for beams; scaled by the applied load for truss member forces and patch tests) | `results/validation.json` |
 | Energy-norm rate, cantilever, T3 / Q4 / T6 / Q8 (theory 1 / 1 / 2 / 2) | 0.995 / 0.999 / 1.993 / 2.000 | `results/convergence_cantilever.json` |
 | L2 (root-mean-square) displacement rate, cantilever, same order (theory 2 / 2 / 3 / 3) | 1.991 / 1.999 / 3.234 / 3.028 (T6: 3.03 at the finest step, see below) | `results/convergence_cantilever.json` |
+| Energy-norm rate, cantilever on trapezoids that stay trapezoids, Q8 / Q9 (Arnold, Boffi and Falk: Q8 drops to 1) | 0.97 / 1.96 | `results/distorted_mesh.json` |
 | Same discrete problems solved by DOLFINx 0.10 (11 cases: T3, Q4, T6, Q9, and Q8 as serendipity S2, on rectangles, trapezoids and curved cells) | relative difference <= 2.9e-11 | `results/dolfinx_crosscheck.json` |
 | Stress concentration factor Kt = sxx(0, a) / s0 of a square plate with a hole, W/a = 40 (plate half-width over hole radius), Q8 48 x 80 mesh (Kirsch: 3) | 3.006 | `results/plate_with_hole.json` |
 

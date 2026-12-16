@@ -88,17 +88,11 @@ def claims() -> list[str]:
     # Lede and headline table
     n_ref = sum("(reference:" in c["case"] for c in v["checks"])
     n_pass = sum(c["passed"] for c in v["checks"])
-    out.append(f"All {v['n_checks']} closed-form checks are inside their tolerances")
     out.append(
         f"| {n_pass} / {v['n_checks']} ({v['n_checks'] - n_ref} against the exact solution of the "
         f"modelled problem, {n_ref} against a related idealisation) |"
     )
     k_last = [kir["rates"][e]["step_rates_energy"][-1] for e in ELEMENTS]
-    assert fixed(k_last[2], 2) == fixed(k_last[3], 2)
-    out.append(
-        f"step rates at the finest mesh are {fixed(k_last[0], 2)} to {fixed(k_last[1], 2)} and "
-        f"{fixed(k_last[2], 2)}"
-    )
     exact_cases = ("Pratt", "Tripod", "Three-bar", "Cantilever", "Simply", "Fixed", "Propped")
     exact = worst((*exact_cases, "Patch"))
     assert exact["case"].startswith("Cantilever inclined")
@@ -307,6 +301,10 @@ def test_elements_doc_quotes_results(fragment):
 
 def test_readme_summarises_the_trapezoid_result():
     trap = load("distorted_mesh")["trapezoids"]
+    assert (
+        f"| {fixed(trap['Q8']['rate_energy'], 2)} / {fixed(trap['Q9']['rate_energy'], 2)} |"
+        in README
+    )
     assert (
         f"energy rate {fixed(trap['Q8']['rate_energy'], 2)} against "
         f"{fixed(trap['Q9']['rate_energy'], 2)} for Q9"
