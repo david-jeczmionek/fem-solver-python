@@ -20,16 +20,44 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 
 - **Trusses and frames are exact to round-off.** The Hermite cubics are the homogeneous solutions of EI v'''' = 0, so with consistent load vectors the nodal displacements and member end forces of an Euler-Bernoulli beam are exact for any number of elements. The largest observed error is 3.5e-13 (inclined cantilever; tolerances in [Verification](#verification)). A fixed-base portal frame matches a slope-deflection solution to 4.8e-8, the limit set by making its members axially rigid.
 - **The patch tests pass for all four continuum elements** on the MacNeal-Harder distorted patch, with prescribed displacements and with consistent edge tractions (errors at the 1e-14 level). The patch test confirms consistency: a constant stress state is reproduced. The convergence orders come from the convergence study, not from the patch test.
-- **Convergence orders match the a priori estimates on these meshes.** The cantilever (rectangular domain, cubic solution), the annulus and the plate with a hole are smooth maps of structured grids. The fitted energy-norm rates are 1.00 for T3/Q4 and 1.99/2.00 for T6/Q8; the L2 rates are 1.99/2.00 for T3/Q4 and 3.03 for Q8. At the same 66,690 degrees of freedom (dofs) the T6 energy error is 6.9e-5 against 2.9e-2 for T3, a factor of about 400.
-- **T6 L2 looks faster than theory, but it is a transient.** The fitted rate over ny = 16 to 64 is 3.23, and the step rates for ny = 8 to 16, 16 to 32 and 32 to 64 are 3.61, 3.44 and 3.03 (they peak at 3.67 for ny = 4 to 8). The exact displacement is cubic, so the asymptotic order cannot exceed 3. The finest relative L2 error is 9.3e-10, and round-off in the direct solve was not separated from discretisation error at that level.
-- **Curved boundaries keep the order with isoparametric quadratics, and the L2 order depends on them.** On the Lamé cylinder (plane strain) the energy rates are 1.99 (T6) and 2.00 (Q8); on the plate with Kirsch tractions they are 1.93 and 1.94. At the finest pair of meshes (n = 32 to 64) the step rates on the plate are 0.98 (T3), 0.99 (Q4), 1.96 (T6) and 1.96 (Q8), still approaching 1 and 2. As a control, T6/Q8 with mid-side nodes on the chords instead of the arcs keep the energy rate but the L2 rate drops from 3.03/3.00 to 2.00/2.00 on the cylinder (2.14/2.07 against 3.13/2.99 on the plate), and the finest cylinder energy error roughly doubles (T6 7.1e-5 against 3.6e-5; Q8 5.0e-5 against 3.2e-5). `results/convergence_lame.json` and `results/convergence_kirsch.json` hold both variants; h is the same cell-side definition in every study.
+- **Convergence orders match the a priori estimates on these meshes.** The cantilever (rectangular domain, cubic solution), the annulus and the plate with a hole are smooth maps of structured grids. Rates fitted on the three finest meshes:
+
+  | Problem | Energy-norm rate, T3 / Q4 / T6 / Q8 | L2 rate, T3 / Q4 / T6 / Q8 |
+  |---|---|---|
+  | Theory | 1 / 1 / 2 / 2 | 2 / 2 / 3 / 3 |
+  | Cantilever (plane stress) | 1.00 / 1.00 / 1.99 / 2.00 | 1.99 / 2.00 / 3.23 / 3.03 |
+  | Lamé cylinder (plane strain) | 1.00 / 1.00 / 1.99 / 2.00 | 2.00 / 2.00 / 3.03 / 3.00 |
+  | Plate with a hole, Kirsch tractions | 0.97 / 0.98 / 1.93 / 1.94 | 1.92 / 1.94 / 3.13 / 2.99 |
+  | Lamé cylinder, T6 / Q8 with mid-side nodes on the chords | - / - / 1.99 / 2.00 | - / - / 2.00 / 2.00 |
+  | Plate with a hole, T6 / Q8 with mid-side nodes on the chords | - / - / 1.94 / 1.94 | - / - / 2.14 / 2.07 |
+
+  At the same 66,690 degrees of freedom (dofs) the cantilever's T6 energy error is 6.9e-5 against 2.9e-2 for T3, a factor of about 400. The values are in `results/convergence_cantilever.json`, `results/convergence_lame.json` and `results/convergence_kirsch.json`; h is the same cell-side definition in every study.
+- **The plate rates are still approaching theory.** The step rates at its finest pair of meshes (n = 32 to 64) are 0.98 (T3), 0.99 (Q4), 1.96 (T6) and 1.96 (Q8).
+- **T6 L2 on the cantilever looks faster than theory, but it is a transient.** The step rates for ny = 4 to 8, 8 to 16, 16 to 32 and 32 to 64 are 3.67, 3.61, 3.44 and 3.03. The exact displacement is cubic, so the asymptotic order cannot exceed 3. The finest relative L2 error is 9.3e-10, and round-off in the direct solve was not separated from discretisation error at that level.
+- **On curved boundaries the L2 order needs the mid-side nodes on the arcs.** With them on the chords instead (last two rows of the table), T6 and Q8 keep the energy rate, but their L2 rate falls to about 2 and the finest cylinder energy error grows: T6 7.1e-5 against 3.6e-5, Q8 5.0e-5 against 3.2e-5.
 
 ![Convergence on curved domains](docs/images/convergence_curved.png)
 
 *Left and middle: energy-norm error on the plate with a hole and the Lamé cylinder. Right: L2 error on the cylinder, curved against straight-sided T6/Q8 edges.*
 
-- **Locking.** Q4 and T3 converge at the optimal rates on the square-cell cantilever: Q4 on 64 x 8 is 0.75% off the Timoshenko-Goodier tip deflection and T3 on 128 x 16 is 1.3% off, which is ordinary discretisation error. They are over-stiff in bending, though, and lock with elongated elements. With 2 elements through the depth the tip deflection is this fraction of the exact one at element aspect ratio 1 / 2 / 4 / 8: Q4 0.893 / 0.712 / 0.394 / 0.143, T3 0.544 / 0.376 / 0.172 / 0.059, Q8 1.000 / 1.000 / 0.997 / 0.968, T6 1.000 / 0.999 / 0.994 / 0.956. Plane strain locks volumetrically as nu approaches 0.5. The relative error of u_r(a) on the 16 x 32 Lamé cylinder at nu = 0.3 / 0.49 / 0.499 / 0.4999 is 8.1e-3 / 8.8e-2 / 0.37 / 0.63 (T3), 8.3e-4 / 1.0e-2 / 9.2e-2 / 0.50 (Q4), 1.7e-5 / 9.5e-5 / 2.5e-4 / 4.1e-4 (T6) and 1.6e-7 / 4.1e-6 / 4.1e-5 / 4.1e-4 (Q8). The source is `results/locking.json`. No locking-free variants (incompatible modes, selective integration, mixed) are implemented.
-- **Finite plates are not Kirsch plates.** For a square plate on the 48 x 80 Q8 mesh (48 x 80 elements per block, 7,680 cells, 46,786 dofs) Kt is 3.360, 3.086, 3.022 and 3.006 for W/a = 5, 10, 20, 40. The mesh is not the cause of the excess over 3: at W/a = 20, refining from 3,058 to 185,730 dofs moves Kt from 3.0240 to 3.0213, and the 48 x 80 value is 1.6e-4 above the finest one. The square plate stays above Heywood's long-strip fit (3.140, 3.032, 3.008, 3.002) because its loaded edges are close to the hole: a strip three times as long as it is wide, on the same mesh, gives 3.153, 3.036 and 3.009 for W/a = 5, 10, 20, within 0.4% of the fit. With Kirsch tractions applied on the boundary instead, Q8 gives Kt = 3.0022 at n = 32.
+- **Locking.** Q4 and T3 converge at the optimal rates on the square-cell cantilever: Q4 on 64 x 8 is 0.75% off the Timoshenko-Goodier tip deflection and T3 on 128 x 16 is 1.3% off, which is ordinary discretisation error. They are over-stiff in bending, though, and lock with elongated elements. Plane strain locks volumetrically as nu approaches 0.5. No locking-free variants (incompatible modes, selective integration, mixed) are implemented. From `results/locking.json`:
+
+  | Element | Tip deflection / exact, 2 elements through the depth, element aspect ratio 1 / 2 / 4 / 8 | Relative error of u_r(a), Lamé cylinder 16 x 32, nu = 0.3 / 0.49 / 0.499 / 0.4999 |
+  |---|---|---|
+  | T3 | 0.544 / 0.376 / 0.172 / 0.059 | 8.1e-3 / 8.8e-2 / 0.37 / 0.63 |
+  | Q4 | 0.893 / 0.712 / 0.394 / 0.143 | 8.3e-4 / 1.0e-2 / 9.2e-2 / 0.50 |
+  | T6 | 1.000 / 0.999 / 0.994 / 0.956 | 1.7e-5 / 9.5e-5 / 2.5e-4 / 4.1e-4 |
+  | Q8 | 1.000 / 1.000 / 0.997 / 0.968 | 1.6e-7 / 4.1e-6 / 4.1e-5 / 4.1e-4 |
+
+- **Finite plates are not Kirsch plates.** Kt = sxx(0, a) / s0 on the 48 x 80 Q8 mesh (48 x 80 elements per block, 7,680 cells, 46,786 dofs), from `results/plate_with_hole.json`:
+
+  | W/a | 5 | 10 | 20 | 40 |
+  |---|---|---|---|---|
+  | Square plate | 3.360 | 3.086 | 3.022 | 3.006 |
+  | Strip three times as long as it is wide | 3.153 | 3.036 | 3.009 | not run |
+  | Heywood's long-strip fit | 3.140 | 3.032 | 3.008 | 3.002 |
+
+  The mesh is not the cause of the excess over 3: at W/a = 20, refining from 3,058 to 185,730 dofs moves Kt from 3.0240 to 3.0213, and the 48 x 80 value is 1.6e-4 above the finest one. The square plate stays above Heywood's fit because its loaded edges are close to the hole; the long strip is 0.4% above the fit at W/a = 5 and closer at 10 and 20. With Kirsch tractions applied on the boundary instead, Q8 gives Kt = 3.0022 at n = 32.
 
 ![Plate with a hole](docs/images/plate_hole_stress.png)
 
@@ -87,7 +115,7 @@ python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 # (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
 make all          # tests + verification + convergence + plate + structures
-make test         # pytest only (133 tests, about 3 to 5 s warm)
+make test         # pytest only, about 3 to 5 s warm
 make lint         # ruff check and format check
 ```
 
