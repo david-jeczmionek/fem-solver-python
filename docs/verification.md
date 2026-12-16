@@ -97,7 +97,7 @@ accuracy evidence. The rows for trusses, beams and patch tests are checked to ro
 
 ## Other tests
 
-`make test` runs 133 tests: quadrature exactness, shape-function partition of unity, Kronecker
+Besides the rows above, `make test` covers quadrature exactness, shape-function partition of unity, Kronecker
 property and finite-difference derivatives, stiffness symmetry and exactly three zero eigenvalues
 per element, rigid-body motion stress-free, load resultants, reaction balance (force and moment),
 singular-stiffness detection (mechanisms, free bodies, roller-only supports), frame diagrams
