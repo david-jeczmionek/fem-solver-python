@@ -159,8 +159,10 @@ def claims() -> list[str]:
     assert q4["mesh"] == "Q4 64 x 8" and t3c["mesh"] == "T3 128 x 16"
     out.append(f"Q4 on 64 x 8 is {pct(q4['error'], 2)}% off the Timoshenko-Goodier tip deflection")
     out.append(f"T3 on 128 x 16 is {pct(t3c['error'], 1)}% off")
-    ar, nu = lock["aspect_ratio_cantilever"]["rows"], lock["incompressibility_cylinder"]["rows"]
-    for e in ELEMENTS:
+    added = load("locking_qm6_q9")
+    ar = lock["aspect_ratio_cantilever"]["rows"] | added["aspect_ratio_cantilever"]["rows"]
+    nu = lock["incompressibility_cylinder"]["rows"] | added["incompressibility_cylinder"]["rows"]
+    for e in ELEMENTS + ("QM6", "Q9"):
         assert [r["aspect_ratio"] for r in ar[e]] == [1, 2, 4, 8]
         assert [(r["nu"], r["n_r"], r["n_theta"]) for r in nu[e]] == [
             (x, 16, 32) for x in (0.3, 0.49, 0.499, 0.4999)
@@ -255,3 +257,57 @@ def claims() -> list[str]:
 @pytest.mark.parametrize("fragment", claims(), ids=lambda f: f[:60])
 def test_readme_quotes_results(fragment):
     assert fragment in README
+
+
+ALL_ELEMENTS = ("T3", "Q4", "QM6", "T6", "Q8", "Q9")
+
+
+def elements_doc_claims() -> list[str]:
+    """Numbers quoted in docs/elements.md and the README summary of it."""
+    d = load("distorted_mesh")
+    rect, trap = d["rectangles"], d["trapezoids"]
+    out = []
+    for e in ALL_ELEMENTS:
+        r32 = {
+            k: next(r for r in d[k][e]["rows"] if r["ny"] == 32)
+            for k in ("rectangles", "trapezoids")
+        }
+        out.append(
+            f"| {e} | {fixed(rect[e]['rate_energy'], 2)} / {fixed(trap[e]['rate_energy'], 2)} "
+            f"| {fixed(rect[e]['rate_l2'], 2)} / {fixed(trap[e]['rate_l2'], 2)} "
+            f"| {sci(r32['rectangles']['energy_error_rel'])} / {sci(r32['trapezoids']['energy_error_rel'])} |"
+        )
+    steps = [fixed(x, 2) for x in trap["Q8"]["step_rates_energy"]]
+    out.append(f"{', '.join(steps[:-1])} and {steps[-1]}")
+    q8, q9 = (next(r for r in trap[e]["rows"] if r["ny"] == 32) for e in ("Q8", "Q9"))
+    out.append(f"{fixed(q8['energy_error_rel'] / q9['energy_error_rel'], 0)} times")
+    out.append(
+        f"energy rate {fixed(trap['Q8']['rate_energy'], 2)} against {fixed(trap['Q9']['rate_energy'], 2)} for Q9"
+    )
+    lock, added = load("locking"), load("locking_qm6_q9")
+    ar = {
+        e: src["aspect_ratio_cantilever"]["rows"][e][-1]["tip_over_exact"]
+        for src, e in ((lock, "Q4"), (added, "QM6"))
+    }
+    nu = {
+        e: src["incompressibility_cylinder"]["rows"][e][-1]["u_r_a_rel_error"]
+        for src, e in ((lock, "Q4"), (added, "QM6"))
+    }
+    out.append(
+        f"tip deflection is {fixed(ar['QM6'], 3)} of the exact one where Q4 gives {fixed(ar['Q4'], 3)}"
+    )
+    out.append(f"u_r(a) is {sci(nu['QM6'])} where Q4's is {fixed(nu['Q4'], 2)}")
+    return out
+
+
+@pytest.mark.parametrize("fragment", elements_doc_claims(), ids=lambda f: f[:60])
+def test_elements_doc_quotes_results(fragment):
+    assert fragment in (ROOT / "docs" / "elements.md").read_text()
+
+
+def test_readme_summarises_the_trapezoid_result():
+    trap = load("distorted_mesh")["trapezoids"]
+    assert (
+        f"energy rate {fixed(trap['Q8']['rate_energy'], 2)} against "
+        f"{fixed(trap['Q9']['rate_energy'], 2)} for Q9"
+    ) in README

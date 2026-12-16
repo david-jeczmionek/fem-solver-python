@@ -40,14 +40,18 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 
 *Left and middle: energy-norm error on the plate with a hole and the Lamé cylinder. Right: L2 error on the cylinder, curved against straight-sided T6/Q8 edges.*
 
-- **Locking.** Q4 and T3 converge at the optimal rates on the square-cell cantilever: Q4 on 64 x 8 is 0.75% off the Timoshenko-Goodier tip deflection and T3 on 128 x 16 is 1.3% off, which is ordinary discretisation error. They are over-stiff in bending, though, and lock with elongated elements. Plane strain locks volumetrically as nu approaches 0.5. No locking-free variants (incompatible modes, selective integration, mixed) are implemented. From `results/locking.json`:
+- **Locking.** Q4 and T3 converge at the optimal rates on the square-cell cantilever: Q4 on 64 x 8 is 0.75% off the Timoshenko-Goodier tip deflection and T3 on 128 x 16 is 1.3% off, which is ordinary discretisation error. They are over-stiff in bending, though, and lock with elongated elements. Plane strain locks volumetrically as nu approaches 0.5. QM6, Q4 with incompatible modes, removes both. From `results/locking.json` and, for QM6 and Q9, `results/locking_qm6_q9.json`:
 
   | Element | Tip deflection / exact, 2 elements through the depth, element aspect ratio 1 / 2 / 4 / 8 | Relative error of u_r(a), Lamé cylinder 16 x 32, nu = 0.3 / 0.49 / 0.499 / 0.4999 |
   |---|---|---|
   | T3 | 0.544 / 0.376 / 0.172 / 0.059 | 8.1e-3 / 8.8e-2 / 0.37 / 0.63 |
   | Q4 | 0.893 / 0.712 / 0.394 / 0.143 | 8.3e-4 / 1.0e-2 / 9.2e-2 / 0.50 |
+  | QM6 | 0.999 / 0.996 / 0.985 / 0.938 | 5.3e-4 / 7.9e-4 / 8.1e-4 / 8.1e-4 |
   | T6 | 1.000 / 0.999 / 0.994 / 0.956 | 1.7e-5 / 9.5e-5 / 2.5e-4 / 4.1e-4 |
   | Q8 | 1.000 / 1.000 / 0.997 / 0.968 | 1.6e-7 / 4.1e-6 / 4.1e-5 / 4.1e-4 |
+  | Q9 | 1.000 / 1.000 / 0.997 / 0.969 | 2.8e-7 / 4.2e-6 / 4.2e-5 / 4.1e-4 |
+
+- **On distorted meshes Q8 loses an order; Q9 and T6 do not.** On a cantilever mesh of trapezoids that stay trapezoids under refinement, serendipity Q8 falls to energy rate 0.97 against 1.96 for Q9, as Arnold, Boffi and Falk (2002) predict; T6 and the linear elements keep their orders. Set-up, table and figure in [`docs/elements.md`](docs/elements.md).
 
 - **Finite plates are not Kirsch plates.** Kt = sxx(0, a) / s0 on the 48 x 80 Q8 mesh (48 x 80 elements per block, 7,680 cells, 46,786 dofs), from `results/plate_with_hole.json`:
 
@@ -67,12 +71,12 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 
 ## Method
 
-- **Elements.** Bars (2D/3D) with `EA/L [c c^T, -c c^T; -c c^T, c c^T]`; frame members with axial and Hermite bending stiffness, rotated to global axes; isoparametric T3, Q4, T6 and serendipity Q8 for 2D elasticity with the constitutive matrix `D` for plane stress or plane strain (`femsolver/materials.py`).
-- **Quadrature.** Gauss-Legendre on lines and squares; triangle rules of degree 1, 2 and 5 (Dunavant) and collapsed Gauss rules above that. Stiffness uses 1 / 3 / 2x2 / 3x3 points for T3 / T6 / Q4 / Q8 (full integration, no spurious modes, checked by an eigenvalue test). Error norms use rules several orders higher.
+- **Elements.** Bars (2D/3D) with `EA/L [c c^T, -c c^T; -c c^T, c c^T]`; frame members with axial and Hermite bending stiffness, rotated to global axes; isoparametric T3, Q4, T6, serendipity Q8 and Lagrange Q9, and QM6 (Q4 plus incompatible modes condensed per element, [`docs/elements.md`](docs/elements.md)) for 2D elasticity with the constitutive matrix `D` for plane stress or plane strain (`femsolver/materials.py`).
+- **Quadrature.** Gauss-Legendre on lines and squares; triangle rules of degree 1, 2 and 5 (Dunavant) and collapsed Gauss rules above that. Stiffness uses 1 / 3 / 2x2 / 3x3 points for T3 / T6 / Q4 and QM6 / Q8 and Q9 (full integration, no spurious modes, checked by an eigenvalue test). Error norms use rules several orders higher.
 - **Loads.** Consistent nodal loads `f = int N^T t dS` for edge tractions (constant, callable `t(x, n)`, pressure, or an exact stress field `sigma n`) and `f = int N^T b dA` for body forces; member distributed (linear) and concentrated loads for frames.
 - **Assembly and solve.** All element matrices of a mesh are built in one `einsum` per quadrature rule and scattered as COO triplets. Dirichlet conditions are applied by partitioning, `K_ff u_f = f_f - K_fc u_c`, solved with SuperLU; reactions are `K u - f` on the constrained dofs. A singular `K_ff` (mechanism or unrestrained rigid-body mode) raises `SingularStiffnessError`. Three checks catch it: an exactly singular factorisation, a large solve residual, and a probe that solves for a fixed random vector, which finds rigid-body modes that the load does not excite.
 - **Post-processing.** Stresses at Gauss points, extrapolated to nodes with a polynomial fitted through the Gauss values and averaged over elements; von Mises with `sigma_zz = nu (sigma_xx + sigma_yy)` in plane strain; frame diagrams of axial force N, shear V and bending moment M including member loads; energy-norm error from the exact stress field and L2 error from the exact displacement field. The deflected shape of a frame member is the Hermite interpolation of its end displacements: exact along an unloaded member, but exact only at the end nodes of a member that carries a load, because the particular solution of the member load is not added.
-- **Meshes.** Structured grids on [0, 1]^2 pushed through a mapping: rectangle, annulus sector, and a two-block quarter plate with a hole. Quadratic mid-side nodes come from the same mapping, so they sit on the arcs. The hole mesh is graded so the first ring of elements is roughly square. A mesh size h is the side of the square cell with the mean cell area, with two triangles per cell.
+- **Meshes.** Structured grids on [0, 1]^2 pushed through a mapping: rectangle, annulus sector, and a two-block quarter plate with a hole; and a rectangle of trapezoids for the distorted-mesh study. Quadratic mid-side nodes come from the same mapping, so they sit on the arcs. The hole mesh is graded so the first ring of elements is roughly square. A mesh size h is the side of the square cell with the mean cell area, with two triangles per cell.
 
 ## Verification
 
@@ -114,7 +118,7 @@ cd fem-solver-python
 python3.11 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 # (or both steps at once: make install, or make install PYTHON=/path/to/python3.11)
-make all          # tests + verification + convergence + plate + structures
+make all          # tests + verification + convergence + elements + plate + structures
 make test         # pytest only, about 3 to 5 s warm
 make lint         # ruff check and format check
 ```
@@ -130,9 +134,10 @@ behind the committed files are in each file's `environment` field.
 |---|---|---|---|
 | 46 / 46 closed-form checks, truss, beam and patch-test errors | `make validation` | `results/validation.json` | about 1 s |
 | Convergence rates (cantilever, Lamé, Kirsch), locking and clamping studies, convergence figures | `make convergence` | `results/convergence_*.json`, `results/locking.json`, `results/cantilever_full_clamp.json`, `docs/images/convergence_*.png` | about 100 s |
+| Q9 and QM6: trapezoidal-mesh convergence and locking | `make elements` | `results/distorted_mesh.json`, `results/locking_qm6_q9.json`, `docs/images/distorted_mesh.png` | a few minutes |
 | Stress concentration factor of the plate with a hole, stress figure | `make plate` | `results/plate_with_hole.json`, `docs/images/plate_hole_stress.png` | about 35 s |
 | Truss and frame examples, deformed-shape figure | `make structures` | `results/structures.json`, `docs/images/deformed_shapes.png` | about 1 s |
-| Everything above plus the test suite | `make all` | all of the above | about 2.5 min |
+| Everything above plus the test suite | `make all` | all of the above | the sum of the rows above |
 
 ```python
 import numpy as np
@@ -154,7 +159,7 @@ vm = sol.von_mises_nodal()
 
 ```text
 femsolver/
-  elements/shapes.py   T3, T6, Q4, Q8 reference elements, edges, stress extrapolation
+  elements/shapes.py   T3, T6, Q4, QM6, Q8, Q9 reference elements, edges, stress extrapolation
   elements/truss.py    2D/3D bars
   elements/frame.py    2D Euler-Bernoulli frames, member loads, N/V/M diagrams
   solid2d.py           plane elasticity: stiffness, loads, stresses, error norms
@@ -178,8 +183,8 @@ docs/verification.md   full verification set-ups and the list of other tests
 
 - Linear, static, small strain, isotropic material only. No dynamics, buckling, plasticity, contact or geometric nonlinearity.
 - 2D continuum only (plus 3D trusses); no 3D solid elements, no shells.
-- Full integration only. Q4 and T3 are over-stiff in bending and lock with elongated elements, and T3, Q4 and T6 lock volumetrically in plane strain near nu = 0.5 (numbers above). Plane strain is verified at nu = 0.3 only. No incompatible-mode, B-bar, reduced-integration or mixed elements.
-- Q8 (serendipity) has order 2 guaranteed only on affine or smoothly mapped meshes. On general distorted quadrilaterals the energy rate can fall towards 1 (Arnold, Boffi and Falk 2002). This is not tested here: every mesh is a smooth map of a structured grid.
+- Full integration only. Q4 and T3 are over-stiff in bending and lock with elongated elements, and T3, Q4 and T6 lock volumetrically in plane strain near nu = 0.5 (numbers above); QM6 is the one locking-free element. Plane strain is verified at nu = 0.3 only. No B-bar, reduced-integration or mixed elements.
+- Q8 (serendipity) drops to order 1 on meshes of trapezoids (above); only that one kind of distortion is tested.
 - Euler-Bernoulli frames: no shear deformation, no member releases (hinges), no second-order effects.
 - One element type per mesh; structured mapped meshes only (no unstructured mesher, no import of external meshes).
 - Direct sparse solve only (SuperLU with its default ordering). The largest runs here (185,730 to 264,450 dofs) take 16 to 22 s each; much larger models would need a sparse Cholesky factorisation or an iterative solver.
@@ -201,6 +206,8 @@ No external data is used; every reference value comes from a closed-form solutio
 - G. Strang, G. J. Fix. *An Analysis of the Finite Element Method.* Prentice-Hall, 1973 (a priori estimates).
 - R. L. Taylor, J. C. Simo, O. C. Zienkiewicz, A. C. Chan. The patch test: a condition for assessing FEM convergence. *Int. J. Numer. Meth. Eng.* 22 (1986) 39-62.
 - D. N. Arnold, D. Boffi, R. S. Falk. Approximation by quadrilateral finite elements. *Mathematics of Computation* 71 (2002) 909-922.
+- E. L. Wilson, R. L. Taylor, W. P. Doherty, J. Ghaboussi. Incompatible displacement models. In *Numerical and Computer Methods in Structural Mechanics*, Academic Press, 1973, 43-57.
+- R. L. Taylor, P. J. Beresford, E. L. Wilson. A non-conforming element for stress analysis. *Int. J. Numer. Meth. Eng.* 10 (1976) 1211-1219.
 - O. C. Zienkiewicz, J. Z. Zhu. The superconvergent patch recovery and a posteriori error estimates. *Int. J. Numer. Meth. Eng.* 33 (1992) 1331-1364 (the recovery method that is not implemented).
 
 ## Licence
