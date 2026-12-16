@@ -21,7 +21,7 @@ import numpy as np
 
 from . import problems
 
-THEORETICAL = {"T3": (1, 2), "Q4": (1, 2), "T6": (2, 3), "Q8": (2, 3)}
+THEORETICAL = {"T3": (1, 2), "Q4": (1, 2), "QM6": (1, 2), "T6": (2, 3), "Q8": (2, 3), "Q9": (2, 3)}
 
 
 def cell_size(mesh) -> float:

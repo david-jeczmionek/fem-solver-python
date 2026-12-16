@@ -4,7 +4,7 @@ import pytest
 from femsolver import mesh as fm
 from femsolver.solid2d import geometry
 
-ELEMS = ["T3", "Q4", "T6", "Q8"]
+ELEMS = ["T3", "Q4", "QM6", "T6", "Q8", "Q9"]
 
 
 @pytest.mark.parametrize("el", ELEMS)
@@ -12,8 +12,8 @@ def test_rectangle_counts_and_area(el):
     m = fm.rectangle(3.0, 2.0, 6, 4, el)
     n_cells = 24 * (2 if el.startswith("T") else 1)
     assert m.n_cells == n_cells
-    expected_nodes = {"T3": 35, "Q4": 35, "T6": 13 * 9, "Q8": 13 * 9 - 24}[el]
-    assert m.n_nodes == expected_nodes
+    quadratic = {"T6": 13 * 9, "Q8": 13 * 9 - 24, "Q9": 13 * 9}
+    assert m.n_nodes == quadratic.get(el, 35)
     assert m.area() == pytest.approx(6.0, rel=1e-12)
     assert np.unique(m.cells).size == m.n_nodes  # no orphan nodes
 
@@ -85,3 +85,28 @@ def test_degenerate_cell_is_rejected():
     m = fm.Mesh(nodes, np.array([[0, 1, 2]]), "T3")
     with pytest.raises(ValueError):
         geometry(m, m.element.stiffness_rule)
+
+
+@pytest.mark.parametrize("el", ELEMS)
+def test_trapezoidal_rectangle_cells_are_trapezoids_at_every_level(el):
+    for n in (2, 4, 8):
+        m = fm.trapezoidal_rectangle(3.0, 1.0, 3 * n, n, el)
+        assert m.area() == pytest.approx(3.0, rel=1e-12)
+        assert np.unique(m.cells).size == m.n_nodes
+        if m.element.family == "quad":
+            X = m.cell_coords()[:, :4]
+            bottom, top = X[:, 1] - X[:, 0], X[:, 2] - X[:, 3]
+            cross = bottom[:, 0] * top[:, 1] - bottom[:, 1] * top[:, 0]
+            sin = np.abs(cross) / (np.linalg.norm(bottom, axis=1) * np.linalg.norm(top, axis=1))
+            # top and bottom are never parallel, at the same angle on every level
+            assert np.all(sin > 0.44)
+            assert np.allclose(X[:, 1, 0] - X[:, 0, 0], 3.0 / (3 * n))  # vertical sides
+
+
+def test_to_quadratic_q9_centre_is_the_bilinear_centre():
+    m = fm.to_quadratic(fm.trapezoidal_rectangle(2.0, 1.0, 2, 2, "Q4"), "Q9")
+    assert m.element.name == "Q9"
+    corners = m.nodes[m.cells[:, :4]].mean(axis=1)
+    assert np.allclose(m.nodes[m.cells[:, 8]], corners)
+    with pytest.raises(ValueError):
+        fm.to_quadratic(fm.rectangle(1.0, 1.0, 1, 1, "T3"), "Q9")

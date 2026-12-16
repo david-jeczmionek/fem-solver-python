@@ -6,6 +6,10 @@ Node numbering (counter-clockwise, corners first, then mid-side nodes):
     T6: T3 corners + mid-sides of edges 0-1, 1-2, 2-0
     Q4: corners (-1,-1) (1,-1) (1,1) (-1,1)
     Q8: Q4 corners + mid-sides of edges 0-1, 1-2, 2-3, 3-0 (serendipity)
+    Q9: Q8 nodes + centre (0,0) (biquadratic Lagrange)
+    QM6: Q4 nodes plus two internal incompatible modes per displacement
+         component (Wilson's Q6 with Taylor's correction), condensed out
+         element by element in ``femsolver.solid2d``
 
 Each local edge is stored as (start, end) or (start, end, mid) in
 counter-clockwise order, so that the element interior lies to the left when
@@ -124,6 +128,38 @@ def _q8_dN(p: np.ndarray) -> np.ndarray:
     return np.stack([dxi, deta], axis=-1)
 
 
+def _lagrange2(x: np.ndarray, c: float) -> tuple[np.ndarray, np.ndarray]:
+    """1D quadratic Lagrange function of the node at c in {-1, 0, 1}, and its derivative."""
+    if c == 0:
+        return 1 - x**2, -2 * x
+    return 0.5 * x * (x + c), x + 0.5 * c
+
+
+_Q9_NODES = np.vstack([_Q4_CORNERS, [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, 0.0]]])
+
+
+def _q9_N(p: np.ndarray) -> np.ndarray:
+    return np.column_stack(
+        [_lagrange2(p[:, 0], a)[0] * _lagrange2(p[:, 1], b)[0] for a, b in _Q9_NODES]
+    )
+
+
+def _q9_dN(p: np.ndarray) -> np.ndarray:
+    cols = []
+    for a, b in _Q9_NODES:
+        (lx, dlx), (ly, dly) = _lagrange2(p[:, 0], a), _lagrange2(p[:, 1], b)
+        cols.append(np.column_stack([dlx * ly, lx * dly]))
+    return np.stack(cols, axis=1)
+
+
+def incompatible_dN(p: np.ndarray) -> np.ndarray:
+    """Reference derivatives (g, 2 modes, 2) of the QM6 modes 1 - xi^2 and 1 - eta^2."""
+    out = np.zeros((p.shape[0], 2, 2))
+    out[:, 0, 0] = -2 * p[:, 0]
+    out[:, 1, 1] = -2 * p[:, 1]
+    return out
+
+
 @dataclass(frozen=True)
 class ElementType:
     """Reference element: shape functions, node layout, edges and default quadrature."""
@@ -137,6 +173,7 @@ class ElementType:
     edges: tuple[tuple[int, ...], ...]
     stiffness_rule: Rule = field(repr=False)
     reverse: tuple[int, ...] = field(repr=False)  # node permutation that flips orientation
+    incompatible_modes: bool = False  # QM6: internal modes condensed out of the stiffness
 
     @property
     def n_nodes(self) -> int:
@@ -241,7 +278,32 @@ Q8 = ElementType(
     reverse=(0, 3, 2, 1, 7, 6, 5, 4),
 )
 
-ELEMENTS: dict[str, ElementType] = {e.name: e for e in (T3, T6, Q4, Q8)}
+Q9 = ElementType(
+    name="Q9",
+    family="quad",
+    order=2,
+    N=_q9_N,
+    dN=_q9_dN,
+    nodes=_Q9_NODES.copy(),
+    edges=((0, 1, 4), (1, 2, 5), (2, 3, 6), (3, 0, 7)),
+    stiffness_rule=gauss_square(3),
+    reverse=(0, 3, 2, 1, 7, 6, 5, 4, 8),
+)
+
+QM6 = ElementType(
+    name="QM6",
+    family="quad",
+    order=1,
+    N=_q4_N,
+    dN=_q4_dN,
+    nodes=_Q4_CORNERS.copy(),
+    edges=((0, 1), (1, 2), (2, 3), (3, 0)),
+    stiffness_rule=gauss_square(2),
+    reverse=(0, 3, 2, 1),
+    incompatible_modes=True,
+)
+
+ELEMENTS: dict[str, ElementType] = {e.name: e for e in (T3, T6, Q4, Q8, Q9, QM6)}
 
 
 def get_element(name: str | ElementType) -> ElementType:

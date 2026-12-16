@@ -4,7 +4,7 @@ import pytest
 import femsolver as fs
 from femsolver import mesh as fm
 
-ELEMS = ["T3", "Q4", "T6", "Q8"]
+ELEMS = ["T3", "Q4", "QM6", "T6", "Q8", "Q9"]
 MAT = fs.plane_stress(200e3, 0.3, thickness=2.0)
 
 
@@ -152,3 +152,69 @@ def test_material_change_invalidates_cached_stiffness():
     k1 = model.stiffness().diagonal().copy()
     model.material = fs.plane_stress(2000.0, 0.3)
     assert model.stiffness().diagonal() == pytest.approx(2.0 * k1)
+
+
+@pytest.mark.parametrize("el", ["QM6", "Q9"])
+def test_patch_tests_of_the_added_elements(el):
+    """The validation-table patch tests (prescribed displacements and edge tractions) for QM6, Q9."""
+    from femsolver.benchmarks import patch_tests, traction_patch_tests
+
+    checks = patch_tests((el,)) + traction_patch_tests((el,))
+    assert len(checks) == 3
+    for c in checks:
+        assert c.passed and c.error < 1e-12, c.case
+
+
+def test_qm6_bends_exactly_on_rectangles():
+    """Incompatible modes add the bending modes Q4 lacks: pure bending of rectangles is exact."""
+    m = fm.rectangle(4.0, 1.0, 4, 1, "QM6")
+    mat = fs.plane_stress(1000.0, 0.3)
+    model = fs.Solid2D(m, mat)
+    f = model.traction_load(
+        m.edges_where(lambda x: np.isclose(x[:, 0], 4.0)),
+        lambda x, n: np.column_stack([x[:, 1] - 0.5, np.zeros(len(x))]),
+    )
+    root = m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0))
+    bc = fs.Dirichlet().add(model.dofs(root, "x")).add(model.dofs(root[:1], "y"))
+    sol = model.solve(f, bc)
+    # sigma_xx = y - 1/2 on [0, 4] x [0, 1]: v at x = 4 is -M L^2 / (2 E I) with M / I = -1
+    tip = m.nodes_where(lambda x: np.isclose(x[:, 0], 4.0) & np.isclose(x[:, 1], 0.5))
+    assert sol.displacement[tip, 1] - sol.displacement[root[0], 1] == pytest.approx(
+        -16.0 / (2 * 1000.0), rel=1e-10
+    )
+    stress = lambda x: np.column_stack([x[:, 1] - 0.5, 0 * x[:, 0], 0 * x[:, 0]])  # noqa: E731
+    e, ref = sol.energy_error(stress)
+    assert e < 1e-10 * ref
+    q4 = fs.Solid2D(fm.rectangle(4.0, 1.0, 4, 1, "Q4"), mat).solve(f, bc)
+    assert q4.energy_error(stress)[0] > 0.1 * ref  # Q4 locks in the same test
+
+
+def test_qm6_mode_recovery_matches_the_uncondensed_solve():
+    """Strains from the condensed QM6 equal those of the full (nodes + modes) system."""
+    m = fm.trapezoidal_rectangle(2.0, 1.0, 2, 2, "QM6")
+    mat = fs.plane_stress(1000.0, 0.3)
+    model = fs.Solid2D(m, mat)
+    rule = m.element.stiffness_rule
+    from femsolver.solid2d import geometry, strain_matrix
+
+    g = geometry(m, rule)
+    B, G = strain_matrix(g.dNdx), model._mode_strains(g, rule)
+    BG = np.concatenate([B, G], axis=-1)
+    scale = g.detJ * g.weights * mat.thickness
+    Ke = np.einsum("mgki,kl,mglj,mg->mij", BG, mat.D, BG, scale)
+    n, nm = model.n_dofs, 4 * m.n_cells
+    dofs = np.hstack([model.cell_dofs, n + np.arange(nm).reshape(-1, 4)])
+    K = fs.assemble_matrix(n + nm, dofs, Ke).toarray()
+    f = np.zeros(n + nm)
+    right = m.nodes_where(lambda x: np.isclose(x[:, 0], 2.0))
+    f[2 * right + 1] = -1.0
+    root = m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0))
+    free = np.setdiff1d(np.arange(n + nm), np.hstack([2 * root, 2 * root + 1]))
+    u = np.zeros(n + nm)
+    u[free] = np.linalg.solve(K[np.ix_(free, free)], f[free])
+    bc = fs.Dirichlet().add(model.dofs(root, "x")).add(model.dofs(root, "y"))
+    sol = model.solve(f[:n], bc)
+    assert np.allclose(sol.u_flat, u[:n], rtol=1e-10, atol=1e-14)
+    _, eps = model.strain_at(rule, sol.u_flat)
+    full = np.einsum("mgki,mi->mgk", BG, u[dofs])
+    assert np.allclose(eps, full, rtol=1e-9, atol=1e-14)

@@ -16,7 +16,9 @@ _SUBTRI = {
     "T3": [(0, 1, 2)],
     "Q4": [(0, 1, 2), (0, 2, 3)],
     "T6": [(0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)],
+    "QM6": [(0, 1, 2), (0, 2, 3)],
     "Q8": [(0, 4, 7), (4, 1, 5), (5, 2, 6), (6, 3, 7), (4, 5, 7), (5, 6, 7)],
+    "Q9": [(0, 4, 8), (0, 8, 7), (4, 1, 5), (4, 5, 8), (8, 5, 2), (8, 2, 6), (7, 8, 6), (7, 6, 3)],
 }
 
 
@@ -30,7 +32,7 @@ def triangulation(mesh: Mesh, nodes: np.ndarray | None = None):
 
 
 def element_outlines(mesh: Mesh, nodes: np.ndarray | None = None) -> list[np.ndarray]:
-    """Closed polylines of each element boundary (through mid-side nodes for T6/Q8)."""
+    """Closed polylines of each element boundary (through mid-side nodes for T6/Q8/Q9)."""
     X = mesh.nodes if nodes is None else nodes
     order = []
     for edge in mesh.element.edges:

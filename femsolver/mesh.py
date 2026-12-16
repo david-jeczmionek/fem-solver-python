@@ -165,7 +165,9 @@ def structured_grid(
         a, b, c, d = n(0, 0), n(2, 0), n(2, 2), n(0, 2)
         ab, bc, cd, da, ce = n(1, 0), n(2, 1), n(1, 2), n(0, 1), n(1, 1)
         if et.family == "quad":
-            cells = np.column_stack([a, b, c, d, ab, bc, cd, da])
+            cells = np.column_stack(
+                [a, b, c, d, ab, bc, cd, da] + ([ce] if et.n_nodes == 9 else [])
+            )
         else:
             cells = np.vstack(
                 [
@@ -207,25 +209,36 @@ def merge(meshes: list[Mesh], tol: float = 1e-9) -> Mesh:
     return Mesh(nodes[first], label[cells], et)
 
 
-def to_quadratic(mesh: Mesh) -> Mesh:
-    """Add straight mid-side nodes: T3 -> T6, Q4 -> Q8."""
+def to_quadratic(mesh: Mesh, target: str | None = None) -> Mesh:
+    """Add straight mid-side nodes: T3 -> T6, Q4 -> Q8, or Q4 -> Q9 with ``target="Q9"``.
+
+    A Q9 centre node goes to the centre of the bilinear map of the corners, so
+    the Q9 geometry is the bilinear quadrilateral itself.
+    """
     et = mesh.element
     if et.order != 1:
         raise ValueError("mesh is already quadratic")
-    target = get_element("T6" if et.family == "tri" else "Q8")
+    target_et = get_element(target or ("T6" if et.family == "tri" else "Q8"))
+    if target_et.family != et.family or target_et.order != 2:
+        raise ValueError(f"cannot turn a {et.name} mesh into {target_et.name}")
     local = np.array(et.edges)
     edges = mesh.cells[:, local]  # (m, n_edges, 2)
     key = np.sort(edges.reshape(-1, 2), axis=1)
     uniq, inverse = np.unique(key, axis=0, return_inverse=True)
     mids = 0.5 * (mesh.nodes[uniq[:, 0]] + mesh.nodes[uniq[:, 1]])
     mid_ids = mesh.n_nodes + inverse.reshape(mesh.n_cells, -1)
-    return Mesh(np.vstack([mesh.nodes, mids]), np.hstack([mesh.cells, mid_ids]), target)
+    nodes, cells = np.vstack([mesh.nodes, mids]), np.hstack([mesh.cells, mid_ids])
+    if target_et.n_nodes == 9:
+        centres = mesh.nodes[mesh.cells].mean(axis=1)
+        ids = nodes.shape[0] + np.arange(mesh.n_cells)
+        nodes, cells = np.vstack([nodes, centres]), np.column_stack([cells, ids])
+    return Mesh(nodes, cells, target_et)
 
 
 def split_quads(mesh: Mesh) -> Mesh:
     """Split every Q4 along its 0-2 diagonal into two T3."""
-    if mesh.element.name != "Q4":
-        raise ValueError("split_quads expects a Q4 mesh")
+    if mesh.element.n_nodes != 4:
+        raise ValueError("split_quads expects a Q4 or QM6 mesh")
     c = mesh.cells
     tris = np.vstack([c[:, [0, 1, 2]], c[:, [0, 2, 3]]])
     return Mesh(mesh.nodes.copy(), tris, "T3")
@@ -272,6 +285,46 @@ def annulus_sector(
     return mapped_mesh(
         mapping, geometric_breaks(n_r, radial_ratio), np.linspace(0, 1, n_theta + 1), element
     )
+
+
+def trapezoidal_rectangle(
+    lx: float,
+    ly: float,
+    nx: int,
+    ny: int,
+    element: str = "Q4",
+    origin: tuple[float, float] = (0.0, 0.0),
+    offset: float = 0.25,
+) -> Mesh:
+    """nx x ny grid on the rectangle whose cells are all trapezoids, at every refinement.
+
+    Each interior grid line y = const is moved up or down by ``offset`` times
+    the cell height, alternating from node to node and from line to line
+    ((-1)^(i + j)), so every cell keeps its two vertical sides but has top and
+    bottom edges that are not parallel. Halving the cells does not make them
+    tend to parallelograms, which is the mesh sequence on which serendipity
+    elements lose an order (Arnold, Boffi and Falk 2002). Quadratic elements
+    get straight mid-side nodes (and a bilinear centre node for Q9).
+    """
+    if ny < 2:
+        raise ValueError("need ny >= 2 for interior grid lines to move")
+    if not 0 <= offset < 0.5:
+        raise ValueError("offset must be in [0, 0.5) so that cells stay convex")
+    et = get_element(element)
+    x0, y0 = origin
+    i, j = np.meshgrid(np.arange(nx + 1), np.arange(ny + 1), indexing="xy")
+    hy = ly / ny
+    shift = np.where((j > 0) & (j < ny), (-1.0) ** (i + j) * offset * hy, 0.0)
+    nodes = np.column_stack([(x0 + lx * i / nx).ravel(), (y0 + j * hy + shift).ravel()])
+    a = (j[:-1, :-1] * (nx + 1) + i[:-1, :-1]).ravel()
+    quads = np.column_stack([a, a + 1, a + nx + 2, a + nx + 1])
+    linear = "QM6" if et.name == "QM6" else "Q4"
+    m = Mesh(nodes, quads, linear)
+    if et.family == "tri":
+        m = split_quads(m)
+    if et.order == 2:
+        m = to_quadratic(m, et.name)
+    return m
 
 
 def plate_with_hole(
@@ -356,10 +409,10 @@ def patch_mesh(element: str = "Q4") -> Mesh:
         ]
     )
     quads = np.array([[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]])
-    m = Mesh(nodes, quads, "Q4")
-    name = get_element(element).name
-    if name in ("T3", "T6"):
+    et = get_element(element)
+    m = Mesh(nodes, quads, "QM6" if et.name == "QM6" else "Q4")
+    if et.family == "tri":
         m = split_quads(m)
-    if name in ("T6", "Q8"):
-        m = to_quadratic(m)
+    if et.order == 2:
+        m = to_quadratic(m, et.name)
     return m

@@ -321,7 +321,7 @@ def inclined_cantilever() -> list[Check]:
 
 
 # ----------------------------------------------------------- patch tests --
-def patch_tests() -> list[Check]:
+def patch_tests(elements: tuple[str, ...] = ("T3", "Q4", "T6", "Q8")) -> list[Check]:
     """Linear displacement on the boundary of a distorted patch must give constant stress."""
     mat = plane_stress(1.0e6, 0.25)
     A = np.array([[1e-3, 2e-3], [-0.5e-3, 1.5e-3]])  # u = A x + c
@@ -329,7 +329,7 @@ def patch_tests() -> list[Check]:
     eps = np.array([A[0, 0], A[1, 1], A[0, 1] + A[1, 0]])
     sig_exact = mat.D @ eps
     out = []
-    for el in ("T3", "Q4", "T6", "Q8"):
+    for el in elements:
         mesh = patch_mesh(el)
         model = Solid2D(mesh, mat)
         bnodes = np.unique(mesh.boundary_edges())
@@ -371,7 +371,7 @@ def patch_tests() -> list[Check]:
     return out
 
 
-def traction_patch_tests() -> list[Check]:
+def traction_patch_tests(elements: tuple[str, ...] = ("T3", "Q4", "T6", "Q8")) -> list[Check]:
     """Constant stress applied as consistent edge tractions on the patch boundary.
 
     Only the three rigid-body motions are fixed (node 0 in x and y, the node
@@ -382,7 +382,7 @@ def traction_patch_tests() -> list[Check]:
     mat = plane_stress(1.0e6, 0.25)
     sig = np.array([3.0e3, -1.0e3, 0.8e3])
     out = []
-    for el in ("T3", "Q4", "T6", "Q8"):
+    for el in elements:
         mesh = patch_mesh(el)
         model = Solid2D(mesh, mat)
 

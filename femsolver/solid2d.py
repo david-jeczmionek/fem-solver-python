@@ -1,8 +1,15 @@
-"""2D linear elasticity (plane stress / plane strain) with T3, Q4, T6 and Q8 elements.
+"""2D linear elasticity (plane stress / plane strain) with T3, Q4, QM6, T6, Q8 and Q9 elements.
 
 All element-level work is vectorised over the cells of the mesh: for each
 quadrature point the Jacobians, strain-displacement matrices and element
 stiffness contributions of every cell are computed in one ``einsum``.
+
+QM6 adds two incompatible modes per displacement component inside each cell.
+Their strains use the Jacobian at the cell centre scaled by detJ(0)/detJ
+(Taylor, Beresford and Wilson 1976), so that they integrate to zero and the
+element passes the patch test on distorted meshes. The four mode amplitudes
+are condensed out cell by cell; ``Solid2D.strain_at`` recovers them from the
+nodal displacements, so stresses and error norms include them.
 
 Degrees of freedom are interleaved per node: dof ``2*i`` is u_x of node i and
 ``2*i + 1`` is u_y.
@@ -16,7 +23,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
-from .elements import ElementType, edge_shape
+from .elements import ElementType, edge_shape, incompatible_dN
 from .materials import Elastic2D
 from .mesh import Mesh
 from .quadrature import Rule, gauss_line
@@ -90,6 +97,7 @@ class Solid2D:
     def __init__(self, mesh: Mesh, material: Elastic2D):
         self.mesh = mesh
         self._K: sp.csr_matrix | None = None
+        self._R: np.ndarray | None = None  # QM6: mode amplitudes = R @ u_e
         self._material = material
         nen = mesh.element.n_nodes
         self.cell_dofs = np.empty((mesh.n_cells, 2 * nen), dtype=np.int64)
@@ -102,9 +110,10 @@ class Solid2D:
 
     @material.setter
     def material(self, value: Elastic2D) -> None:
-        # The cached stiffness belongs to the old material.
+        # The cached stiffness and mode recovery belong to the old material.
         self._material = value
         self._K = None
+        self._R = None
 
     @property
     def n_dofs(self) -> int:
@@ -119,11 +128,40 @@ class Solid2D:
         return 2 * np.asarray(nodes, dtype=np.int64) + c
 
     # ----------------------------------------------------------- stiffness --
+    def _mode_strains(self, g: Geometry, rule: Rule) -> np.ndarray:
+        """Strain matrices (m, g, 3, 4) of the QM6 incompatible modes at the points of ``rule``."""
+        centre = np.zeros((1, 2))
+        J0 = np.einsum("mai,aj->mij", self.mesh.cell_coords(), self.mesh.element.dN(centre)[0])
+        ratio = np.linalg.det(J0)[:, None] / g.detJ  # (m, g)
+        dP = np.einsum("gkj,mji->mgki", incompatible_dN(rule[0]), np.linalg.inv(J0))
+        return strain_matrix(dP * ratio[..., None, None])
+
     def element_stiffness(self) -> np.ndarray:
-        g = geometry(self.mesh, self.mesh.element.stiffness_rule)
+        rule = self.mesh.element.stiffness_rule
+        g = geometry(self.mesh, rule)
         B = strain_matrix(g.dNdx)  # (m, g, 3, 2nen)
         scale = g.detJ * g.weights * self.material.thickness  # (m, g)
-        return np.einsum("mgki,kl,mglj,mg->mij", B, self.material.D, B, scale, optimize=True)
+        D = self.material.D
+        K = np.einsum("mgki,kl,mglj,mg->mij", B, D, B, scale, optimize=True)
+        if not self.mesh.element.incompatible_modes:
+            return K
+        G = self._mode_strains(g, rule)
+        Kua = np.einsum("mgki,kl,mglj,mg->mij", B, D, G, scale, optimize=True)
+        Kaa = np.einsum("mgki,kl,mglj,mg->mij", G, D, G, scale, optimize=True)
+        self._R = -np.linalg.solve(Kaa, np.swapaxes(Kua, 1, 2))  # (m, 4, 2nen)
+        return K + Kua @ self._R
+
+    def strain_at(self, rule: Rule, u_flat: np.ndarray) -> tuple[Geometry, np.ndarray]:
+        """Geometry and strains (m, g, 3) at the points of ``rule`` for the dofs ``u_flat``."""
+        g = geometry(self.mesh, rule)
+        ue = np.asarray(u_flat)[self.cell_dofs]  # (m, 2nen)
+        eps = np.einsum("mgki,mi->mgk", strain_matrix(g.dNdx), ue)
+        if self.mesh.element.incompatible_modes:
+            if self._R is None:
+                self.element_stiffness()
+            alpha = np.einsum("mij,mj->mi", self._R, ue)
+            eps = eps + np.einsum("mgki,mi->mgk", self._mode_strains(g, rule), alpha)
+        return g, eps
 
     def stiffness(self) -> sp.csr_matrix:
         if self._K is None:
@@ -212,14 +250,9 @@ class Solution:
     def strain_energy(self) -> float:
         return 0.5 * float(self.u_flat @ (self.model.stiffness() @ self.u_flat))
 
-    def _cell_u(self) -> np.ndarray:
-        return self.u_flat[self.model.cell_dofs]  # (m, 2nen)
-
     def stress_at(self, rule: Rule) -> tuple[np.ndarray, np.ndarray]:
         """Points (m, g, 2) and stresses (m, g, 3) at the reference points of ``rule``."""
-        g = geometry(self.model.mesh, rule)
-        B = strain_matrix(g.dNdx)
-        eps = np.einsum("mgki,mi->mgk", B, self._cell_u())
+        g, eps = self.model.strain_at(rule, self.u_flat)
         return g.x, eps @ self.model.material.D.T
 
     def gauss_stress(self) -> tuple[np.ndarray, np.ndarray]:
@@ -250,11 +283,8 @@ class Solution:
         Computed from the exact stress field, so no exact displacement (and no
         rigid-body alignment) is needed.
         """
-        mesh = self.model.mesh
-        rule = rule or default_error_rule(mesh.element)
-        g = geometry(mesh, rule)
-        B = strain_matrix(g.dNdx)
-        eps_h = np.einsum("mgki,mi->mgk", B, self._cell_u())
+        rule = rule or default_error_rule(self.model.mesh.element)
+        g, eps_h = self.model.strain_at(rule, self.u_flat)
         sig_h = eps_h @ self.model.material.D.T
         sig = np.asarray(exact_stress(g.x.reshape(-1, 2))).reshape(sig_h.shape)
         C = self.model.material.compliance

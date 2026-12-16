@@ -1,7 +1,7 @@
 """Small linear-static finite element solver: trusses, 2D frames and 2D elasticity."""
 
 from . import analytical, mesh, quadrature
-from .elements import ELEMENTS, Q4, Q8, T3, T6, ElementType, get_element
+from .elements import ELEMENTS, Q4, Q8, Q9, QM6, T3, T6, ElementType, get_element
 from .elements.frame import DistributedLoad, Frame2D, FrameResult, PointLoad
 from .elements.truss import Truss, TrussResult
 from .materials import Elastic2D, plane_strain, plane_stress
@@ -23,6 +23,8 @@ __all__ = [
     "PointLoad",
     "Q4",
     "Q8",
+    "Q9",
+    "QM6",
     "SingularStiffnessError",
     "Solid2D",
     "Solution",

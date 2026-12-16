@@ -13,7 +13,14 @@ import numpy as np
 from .analytical import Kirsch, Lame, TimoshenkoCantilever
 from .elements.truss import Truss, TrussResult
 from .materials import Elastic2D, plane_strain, plane_stress
-from .mesh import Mesh, annulus_sector, plate_with_hole, rectangle, to_quadratic
+from .mesh import (
+    Mesh,
+    annulus_sector,
+    plate_with_hole,
+    rectangle,
+    to_quadratic,
+    trapezoidal_rectangle,
+)
 from .solid2d import Solid2D, Solution
 from .solver import Dirichlet
 
@@ -84,6 +91,7 @@ def cantilever(
     material: Elastic2D | None = None,
     clamp: str = "exact",
     nx: int | None = None,
+    trapezoid_offset: float = 0.0,
 ) -> Problem:
     """Plane-stress cantilever with parabolic end shear (Timoshenko & Goodier).
 
@@ -92,12 +100,18 @@ def cantilever(
     (used for convergence rates). ``clamp='full'`` fixes every root node, the
     usual engineering idealisation, which differs from the analytical support
     condition near the root only. ``nx`` overrides the default square-cell
-    count ``ny L / D`` (used to make elongated elements).
+    count ``ny L / D`` (used to make elongated elements). ``trapezoid_offset``
+    > 0 uses ``mesh.trapezoidal_rectangle`` with that offset, so that every
+    cell is a trapezoid instead of a rectangle.
     """
     mat = material or plane_stress(E_REF, NU_REF)
     ex = TimoshenkoCantilever(P, L, D, mat)
     nx = int(round(ny * L / D)) if nx is None else nx
-    mesh = rectangle(L, D, nx, ny, element, origin=(0.0, -0.5 * D))
+    origin = (0.0, -0.5 * D)
+    if trapezoid_offset > 0:
+        mesh = trapezoidal_rectangle(L, D, nx, ny, element, origin, trapezoid_offset)
+    else:
+        mesh = rectangle(L, D, nx, ny, element, origin=origin)
     model = Solid2D(mesh, mat)
     f = model.traction_load(mesh.edges_where(_on(L, 0)), model.stress_traction(ex.stress))
     root = mesh.nodes_where(_on(0.0, 0))
@@ -124,7 +138,7 @@ def _quad_mesh(build, element: str, straight_sided: bool) -> Mesh:
     """``build(element)``; with ``straight_sided`` a quadratic mesh gets chord mid-side nodes."""
     if not straight_sided:
         return build(element)
-    return to_quadratic(build({"T6": "T3", "Q8": "Q4"}[element]))
+    return to_quadratic(build({"T6": "T3", "Q8": "Q4", "Q9": "Q4"}[element]), element)
 
 
 def kirsch_exact_traction(
