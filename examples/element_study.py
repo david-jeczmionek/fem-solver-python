@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import _common  # noqa: F401  (sets the Agg backend before pyplot is imported)
 import matplotlib.pyplot as plt
-import numpy as np
 from _common import save, write_json
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
@@ -88,7 +87,8 @@ def main() -> None:
         "distorted_mesh.json",
         {
             "problem": (
-                "plane-stress cantilever, L/D = 8, parabolic end shear, exact displacements on x = 0"
+                "plane-stress cantilever, L/D = 8, parabolic end shear, "
+                "exact displacements on x = 0"
             ),
             "trapezoids": (
                 f"interior grid lines y = const moved by (-1)^(i+j) x {OFFSET} cell heights, "
@@ -124,9 +124,8 @@ def main() -> None:
     }
     write_json("locking_qm6_q9.json", lock)
 
-    fig, axs = plt.subplots(
-        1, 3, figsize=(14, 4.4), constrained_layout=True, gridspec_kw={"width_ratios": [1, 1.3, 1.3]}
-    )
+    widths = {"width_ratios": [1, 1.3, 1.3]}
+    fig, axs = plt.subplots(1, 3, figsize=(14, 4.4), constrained_layout=True, gridspec_kw=widths)
     ax = axs[0]
     m = problems.cantilever("Q8", 4, trapezoid_offset=OFFSET).mesh
     plot_mesh(ax, m, colors="k", linewidths=0.6)
