@@ -12,7 +12,19 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text()
+
+
+def flat(text: str) -> str:
+    """Whitespace collapsed, so a quoted fragment may wrap across lines."""
+    return " ".join(text.split())
+
+
+def doc(name: str) -> str:
+    return flat((ROOT / "docs" / name).read_text())
+
+
 ELEMENTS = ("T3", "Q4", "T6", "Q8")
+ALL_ELEMENTS = ("T3", "Q4", "QM6", "T6", "Q8", "Q9")
 
 
 def load(name: str) -> dict:
@@ -78,12 +90,13 @@ def rates_row(label: str, rates: dict, elements=ELEMENTS) -> str:
     return f"| {label} | {cells[0]} | {cells[1]} |"
 
 
-def claims() -> list[str]:
-    """The README fragments, rebuilt from results/."""
+def claims() -> tuple[list[str], list[str]]:
+    """(README fragments, docs/results.md fragments), rebuilt from results/."""
     v = load("validation")
     cant, lame, kir = (load(f"convergence_{n}") for n in ("cantilever", "lame", "kirsch"))
-    lock, plate, clamp = load("locking"), load("plate_with_hole"), load("cantilever_full_clamp")
-    out = []
+    lock, plate = load("locking"), load("plate_with_hole")
+    readme, results_doc = [], []
+    out = readme
 
     # Lede and headline table
     n_ref = sum("(reference:" in c["case"] for c in v["checks"])
@@ -97,7 +110,8 @@ def claims() -> list[str]:
     exact = worst((*exact_cases, "Patch"))
     assert exact["case"].startswith("Cantilever inclined")
     out.append(f"| error <= {sci(exact['error'])} (relative for beams;")
-    out.append(f"The largest observed error is {sci(exact['error'])} (inclined cantilever;")
+    out.append(f"(largest error {sci(exact['error'])})")
+    results_doc.append(f"The largest observed error is {sci(exact['error'])} (inclined cantilever;")
     cr = cant["rates"]
     out.append(f"| {slash(fixed(cr[e]['rate_energy'], 3) for e in ELEMENTS)} |")
     out.append(
@@ -106,8 +120,15 @@ def claims() -> list[str]:
     )
     w40 = next(r for r in plate["width_sweep"] if r["W_over_a"] == 40)
     out.append(f"(Kirsch: 3) | {fixed(w40['kt'], 3)} |")
+    out.append(f"`tests/test_validation.py` asserts all {v['n_checks']} closed-form checks")
+    w5 = next(r for r in plate["width_sweep"] if r["W_over_a"] == 5)
+    out.append(
+        f"Kt of the square plate falls from {fixed(w5['kt'], 3)} at W/a = 5 to "
+        f"{fixed(w40['kt'], 3)} at W/a = 40"
+    )
 
-    # What the numbers say
+    # docs/results.md, the detail behind the README summary
+    out = results_doc
     portal = worst(("Portal",))
     out.append(f"slope-deflection solution to {sci(portal['error'])}, the limit")
     out.append(rates_row("Cantilever (plane stress)", cr))
@@ -200,60 +221,135 @@ def claims() -> list[str]:
         f"{pct(radial['error'], 1)}%"
     )
 
-    # Verification table and its notes
-    def row(c_list) -> str:
-        return (
-            " | "
-            + ", ".join(sci(c["error"]) for c in c_list)
-            + " | "
-            + ", ".join(tol(c["tolerance"]) for c in c_list)
-            + " |"
-        )
+    return readme, results_doc
 
-    out.append(row([worst(("Pratt", "Tripod"))]).replace(" | 1e-9 |", " | 1e-9, 1e-12 |"))
-    assert {c["tolerance"] for c in checks() if c["case"].startswith(("Pratt", "Tripod"))} == {
-        1e-9,
-        1e-12,
-    }
-    out.append(row([worst(("Three-bar",))]))
-    out.append(row([worst(("Cantilever,", "Simply", "Fixed", "Propped", "Cantilever inclined"))]))
-    out.append(row([portal]))
-    out.append(row([worst(("Patch",))]))
-    tg = [check("Plane-stress cantilever vs", f"{e} tip") for e in ("Q8", "T6", "Q4", "T3")]
+
+@pytest.mark.parametrize("fragment", claims()[0], ids=lambda f: f[:60])
+def test_readme_quotes_results(fragment):
+    assert flat(fragment) in flat(README)
+
+
+@pytest.mark.parametrize("fragment", claims()[1], ids=lambda f: f[:60])
+def test_results_doc_quotes_results(fragment):
+    assert flat(fragment) in doc("results.md")
+
+
+def _locking() -> tuple[dict, dict]:
+    """Tip deflection / exact by aspect ratio, and u_r(a) error by nu, for all six elements."""
+    lock, added = load("locking"), load("locking_qm6_q9")
+    ar = lock["aspect_ratio_cantilever"]["rows"] | added["aspect_ratio_cantilever"]["rows"]
+    nu = lock["incompressibility_cylinder"]["rows"] | added["incompressibility_cylinder"]["rows"]
+    tip = {e: {r["aspect_ratio"]: r["tip_over_exact"] for r in ar[e]} for e in ALL_ELEMENTS}
+    err = {e: {r["nu"]: r["u_r_a_rel_error"] for r in nu[e]} for e in ALL_ELEMENTS}
+    return tip, err
+
+
+def _hundreds(x: float) -> str:
+    return f"{int(_dec(x).quantize(Decimal('1E2'), rounding=ROUND_HALF_UP)):,}"
+
+
+def locking_claims() -> tuple[list[str], list[str]]:
+    """(README, docs/results.md) fragments on shear and volumetric locking, per element."""
+    tip, err = _locking()
+    t8 = {e: tip[e][8] for e in ALL_ELEMENTS}
+    e3, e9 = ({e: err[e][n] for e in ALL_ELEMENTS} for n in (0.3, 0.4999))
+    # growth of the error for each tenfold step of 0.5 - nu: 0.49 -> 0.499 -> 0.4999
+    step = {e: (err[e][0.499] / err[e][0.49], err[e][0.4999] / err[e][0.499]) for e in ALL_ELEMENTS}
+    grow = {e: e9[e] / e3[e] for e in ALL_ELEMENTS}
+    quad = ("T6", "Q8", "Q9")
+    # QM6 is the furthest from exact of QM6, T6, Q8 and Q9 at every aspect ratio
+    assert all(tip["QM6"][a] < min(tip[e][a] for e in quad) for a in (1, 2, 4, 8))
+    # Q8 and Q9: the error grows about tenfold per step and does not level off
+    assert all(fixed(x, 0) == "10" for e in ("Q8", "Q9") for x in step[e])
+    assert all(abs(step[e][1] / step[e][0] - 1) < 0.02 for e in ("Q8", "Q9"))
+    # QM6 does not grow near the limit; every other element does
+    assert all(abs(x - 1) < 0.03 for x in step["QM6"])
+    assert all(step[e][1] > 1.5 for e in ALL_ELEMENTS if e != "QM6")
+    assert sci(e9["Q8"]) == sci(e9["Q9"]) == sci(e9["T6"])
+    assert sci(err["QM6"][0.499]) == sci(err["QM6"][0.4999])
+    assert all(fixed(e9["QM6"] / e9[e], 0) == "2" for e in quad)  # "about twice"
+    readme = [
+        f"T3 and Q4 reach {fixed(t8['T3'], 3)} and {fixed(t8['Q4'], 3)} of the exact tip deflection",
+        f"T6, Q8 and Q9 {fixed(min(t8[e] for e in quad), 3)} to {fixed(max(t8[e] for e in quad), 3)}, "
+        f"QM6 {fixed(t8['QM6'], 3)}",
+        f"error of T3 and Q4 reaches {fixed(e9['T3'], 2)} and {fixed(e9['Q4'], 2)} at nu = 0.4999",
+        f"grows about {_hundreds(grow['Q8'])} and {_hundreds(grow['Q9'])} times from nu = 0.3, "
+        f"tenfold for each tenfold step of 0.5 - nu, to {sci(e9['Q8'])}",
+        f"({sci(err['QM6'][0.499])} from nu = 0.499 on)",
+    ]
+    q89 = [x for e in ("Q8", "Q9") for x in step[e]]
+    results = [
+        f"{fixed(t8['T3'], 3)} and {fixed(t8['Q4'], 3)} of the exact value at aspect ratio 8",
+        f"T6, Q8 and Q9 keep {fixed(t8['T6'], 3)}, {fixed(t8['Q8'], 3)} and {fixed(t8['Q9'], 3)} "
+        f"there, QM6 {fixed(t8['QM6'], 3)}",
+        f"grows from {sci(e3['T3'])} and {sci(e3['Q4'])} at nu = 0.3 to {fixed(e9['T3'], 2)} and "
+        f"{fixed(e9['Q4'], 2)} at nu = 0.4999",
+        f"grows by {fixed(min(q89), 1)} to {fixed(max(q89), 1)} times for each tenfold step",
+        f"by about {_hundreds(grow['Q8'])} and {_hundreds(grow['Q9'])} times from nu = 0.3, to "
+        f"{sci(e9['Q8'])} at nu = 0.4999",
+        f"T6 grows {fixed(grow['T6'], 0)} times from nu = 0.3, {fixed(step['T6'][1], 1)} times in the "
+        "last step",
+        f"{sci(e3['QM6'])} at nu = 0.3, {sci(err['QM6'][0.49])} at 0.49 and {sci(e9['QM6'])} at "
+        "0.499 and 0.4999",
+    ]
+    return readme, results
+
+
+@pytest.mark.parametrize("fragment", locking_claims()[0], ids=lambda f: f[:60])
+def test_readme_states_the_locking_results(fragment):
+    assert flat(fragment) in flat(README)
+
+
+@pytest.mark.parametrize("fragment", locking_claims()[1], ids=lambda f: f[:60])
+def test_results_doc_states_the_locking_results(fragment):
+    assert flat(fragment) in doc("results.md")
+
+
+def test_no_element_is_called_locking_free():
+    """The old claim that QM6 is "the one locking-free element" contradicts the Q8/Q9 rows."""
+    for text in (flat(README), doc("results.md"), doc("elements.md")):
+        assert "the one locking-free element" not in text
+        assert "QM6 removes both" not in text
+
+
+def verification_doc_claims() -> list[str]:
+    """Numbers in the set-up notes of docs/verification.md."""
+    plate, clamp = load("plate_with_hole"), load("cantilever_full_clamp")
+    tg = check("Plane-stress cantilever vs", "Q8 tip")
+    out = [f"The reference tip deflection {fixed(tg['reference'], 4)} is"]
+    q8, t6 = clamp["rows"]["Q8"], clamp["rows"]["T6"]
+    assert [(r["nx"], r["ny"]) for r in (q8[0], q8[-1])] == [(32, 4), (512, 64)]
     out.append(
-        f"| {slash(sci(c['error']) for c in tg)} | {slash(tol(c['tolerance']) for c in tg)} |"
+        f"below Timoshenko-Goodier by {pct(q8[0]['relative_difference'], 2)}% on the 32 x 4 Q8 mesh "
+        f"and {pct(q8[-1]['relative_difference'], 3)}% on 512 x 64 (T6: "
+        f"{pct(t6[0]['relative_difference'], 2)}% and {pct(t6[-1]['relative_difference'], 3)}%;"
     )
-    out.append(row([check("Plane-stress cantilever, fully clamped", "Q8")]))
-    w20 = [check("Plate with hole, W/a = 20", q) for q in ("Kt", "syy")]
-    out.append(row(w20))
-    out.append(row([check("Plate with hole, Kirsch", "Kt")]))
-    lame_u = [check("Thick cylinder", f"u_r at r = {p}") for p in ("a", "b")]
-    out.append(" | " + ", ".join(sci(c["error"]) for c in lame_u) + " | 1e-6 |")
-    out.append(row([hoop, radial]))
-    out.append(f"The reference tip deflection {fixed(tg[0]['reference'], 4)} is")
-    q8c = clamp["rows"]["Q8"]
-    assert (q8c[0]["nx"], q8c[0]["ny"], q8c[-1]["nx"], q8c[-1]["ny"]) == (32, 4, 512, 64)
+    assert [r["ny"] for r in q8] == [4, 8, 16, 32, 64]
     out.append(
-        f"the tip is {pct(q8c[0]['relative_difference'], 2)}% below it on the 32 x 4 mesh and "
-        f"{pct(q8c[-1]['relative_difference'], 3)}% below on 512 x 64"
+        "(" + ", ".join(pct(r["relative_difference"], 3) for r in q8) + "% for ny = 4 to 64)"
     )
+    conv = plate["mesh_convergence_W20"]
     syy_diff = conv[1]["syy_at_a0"] - conv[-1]["syy_at_a0"]
     assert syy_diff < 0  # "below"
     out.append(
-        f"its Kt is {sci(plate['w20_mesh_difference']['kt_24x40_minus_96x160'])} above the "
-        f"mesh-converged FE value ({fixed(conv[-1]['kt'], 5)} on 96 x 160 per block) and its syy "
-        f"is {sci(-syy_diff)} below the mesh-converged one"
+        f"that value is {sci(plate['w20_mesh_difference']['kt_24x40_minus_96x160'])} above the "
+        f"96 x 160 value ({fixed(conv[-1]['kt'], 5)}) and the syy value is {sci(-syy_diff)} below it"
     )
-    out.append(f"most of the {sci(w20[0]['error'])} deviation from 3")
     return out
 
 
-@pytest.mark.parametrize("fragment", claims(), ids=lambda f: f[:60])
-def test_readme_quotes_results(fragment):
-    assert fragment in README
+@pytest.mark.parametrize("fragment", verification_doc_claims(), ids=lambda f: f[:60])
+def test_verification_doc_quotes_results(fragment):
+    assert flat(fragment) in doc("verification.md")
 
 
-ALL_ELEMENTS = ("T3", "Q4", "QM6", "T6", "Q8", "Q9")
+def test_verification_doc_carries_the_generated_table():
+    """Every row of results/validation_table.md (written by make validation) is in the doc."""
+    table = (ROOT / "results" / "validation_table.md").read_text().splitlines()
+    rows = [line for line in table if line.startswith("|")]
+    assert len(rows) == load("validation")["n_checks"] + 2  # header, separator, one per check
+    text = (ROOT / "docs" / "verification.md").read_text().splitlines()
+    assert [r for r in rows if r not in text] == []
 
 
 def elements_doc_claims() -> list[str]:
@@ -379,4 +475,4 @@ def test_verification_doc_quotes_the_dolfinx_results(fragment):
 
 @pytest.mark.parametrize("fragment", dolfinx_claims()[1], ids=lambda f: f[:60])
 def test_readme_quotes_the_dolfinx_results(fragment):
-    assert fragment in README
+    assert flat(fragment) in flat(README)

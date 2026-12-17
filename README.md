@@ -9,7 +9,7 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 | Closed-form checks inside tolerance | 46 / 46 (43 against the exact solution of the modelled problem, 3 against a related idealisation) | `results/validation.json` |
 | Trusses, beams, patch tests (displacements and edge tractions) | error <= 3.5e-13 (relative for beams; scaled by the applied load for truss member forces and patch tests) | `results/validation.json` |
 | Energy-norm rate, cantilever, T3 / Q4 / T6 / Q8 (theory 1 / 1 / 2 / 2) | 0.995 / 0.999 / 1.993 / 2.000 | `results/convergence_cantilever.json` |
-| L2 (root-mean-square) displacement rate, cantilever, same order (theory 2 / 2 / 3 / 3) | 1.991 / 1.999 / 3.234 / 3.028 (T6: 3.03 at the finest step, see below) | `results/convergence_cantilever.json` |
+| L2 (root-mean-square) displacement rate, cantilever, same order (theory 2 / 2 / 3 / 3) | 1.991 / 1.999 / 3.234 / 3.028 (T6: 3.03 at the finest step, [details](docs/results.md#convergence)) | `results/convergence_cantilever.json` |
 | Energy-norm rate, cantilever on trapezoids that stay trapezoids, Q8 / Q9 (Arnold, Boffi and Falk: Q8 drops to 1) | 0.97 / 1.96 | `results/distorted_mesh.json` |
 | Same discrete problems solved by DOLFINx 0.10 (11 cases: T3, Q4, T6, Q9, and Q8 as serendipity S2, on rectangles, trapezoids and curved cells) | relative difference <= 2.9e-11 | `results/dolfinx_crosscheck.json` |
 | Stress concentration factor Kt = sxx(0, a) / s0 of a square plate with a hole, W/a = 40 (plate half-width over hole radius), Q8 48 x 80 mesh (Kirsch: 3) | 3.006 | `results/plate_with_hole.json` |
@@ -20,56 +20,30 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 
 ## What the numbers say
 
-- **Trusses and frames are exact to round-off.** The Hermite cubics are the homogeneous solutions of EI v'''' = 0, so with consistent load vectors the nodal displacements and member end forces of an Euler-Bernoulli beam are exact for any number of elements. The largest observed error is 3.5e-13 (inclined cantilever; tolerances in [Verification](#verification)). A fixed-base portal frame matches a slope-deflection solution to 4.8e-8, the limit set by making its members axially rigid.
-- **The patch tests pass for all four continuum elements** on the MacNeal-Harder distorted patch, with prescribed displacements and with consistent edge tractions (errors at the 1e-14 level). The patch test confirms consistency: a constant stress state is reproduced. The convergence orders come from the convergence study, not from the patch test.
-- **Convergence orders match the a priori estimates on these meshes.** The cantilever (rectangular domain, cubic solution), the annulus and the plate with a hole are smooth maps of structured grids. Rates fitted on the three finest meshes:
+Tables, figures and the full discussion: [docs/results.md](docs/results.md).
 
-  | Problem | Energy-norm rate, T3 / Q4 / T6 / Q8 | L2 rate, T3 / Q4 / T6 / Q8 |
-  |---|---|---|
-  | Theory | 1 / 1 / 2 / 2 | 2 / 2 / 3 / 3 |
-  | Cantilever (plane stress) | 1.00 / 1.00 / 1.99 / 2.00 | 1.99 / 2.00 / 3.23 / 3.03 |
-  | Lamé cylinder (plane strain) | 1.00 / 1.00 / 1.99 / 2.00 | 2.00 / 2.00 / 3.03 / 3.00 |
-  | Plate with a hole, Kirsch tractions | 0.97 / 0.98 / 1.93 / 1.94 | 1.92 / 1.94 / 3.13 / 2.99 |
-  | Lamé cylinder, T6 / Q8 with mid-side nodes on the chords | - / - / 1.99 / 2.00 | - / - / 2.00 / 2.00 |
-  | Plate with a hole, T6 / Q8 with mid-side nodes on the chords | - / - / 1.94 / 1.94 | - / - / 2.14 / 2.07 |
-
-  At the same 66,690 degrees of freedom (dofs) the cantilever's T6 energy error is 6.9e-5 against 2.9e-2 for T3, a factor of about 400. The values are in `results/convergence_cantilever.json`, `results/convergence_lame.json` and `results/convergence_kirsch.json`; h is the same cell-side definition in every study.
-- **The plate rates are still approaching theory.** The step rates at its finest pair of meshes (n = 32 to 64) are 0.98 (T3), 0.99 (Q4), 1.96 (T6) and 1.96 (Q8).
-- **T6 L2 on the cantilever looks faster than theory, but it is a transient.** The step rates for ny = 4 to 8, 8 to 16, 16 to 32 and 32 to 64 are 3.67, 3.61, 3.44 and 3.03. The exact displacement is cubic, so the asymptotic order cannot exceed 3. The finest relative L2 error is 9.3e-10, and round-off in the direct solve was not separated from discretisation error at that level.
-- **On curved boundaries the L2 order needs the mid-side nodes on the arcs.** With them on the chords instead (last two rows of the table), T6 and Q8 keep the energy rate, but their L2 rate falls to about 2 and the finest cylinder energy error grows: T6 7.1e-5 against 3.6e-5, Q8 5.0e-5 against 3.2e-5.
-
-![Convergence on curved domains](docs/images/convergence_curved.png)
-
-*Left and middle: energy-norm error on the plate with a hole and the Lamé cylinder. Right: L2 error on the cylinder, curved against straight-sided T6/Q8 edges.*
-
-- **Locking.** Q4 and T3 converge at the optimal rates on the square-cell cantilever: Q4 on 64 x 8 is 0.75% off the Timoshenko-Goodier tip deflection and T3 on 128 x 16 is 1.3% off, which is ordinary discretisation error. They are over-stiff in bending, though, and lock with elongated elements. Plane strain locks volumetrically as nu approaches 0.5. QM6, Q4 with incompatible modes, removes both. From `results/locking.json` and, for QM6 and Q9, `results/locking_qm6_q9.json`:
-
-  | Element | Tip deflection / exact, 2 elements through the depth, element aspect ratio 1 / 2 / 4 / 8 | Relative error of u_r(a), Lamé cylinder 16 x 32, nu = 0.3 / 0.49 / 0.499 / 0.4999 |
-  |---|---|---|
-  | T3 | 0.544 / 0.376 / 0.172 / 0.059 | 8.1e-3 / 8.8e-2 / 0.37 / 0.63 |
-  | Q4 | 0.893 / 0.712 / 0.394 / 0.143 | 8.3e-4 / 1.0e-2 / 9.2e-2 / 0.50 |
-  | QM6 | 0.999 / 0.996 / 0.985 / 0.938 | 5.3e-4 / 7.9e-4 / 8.1e-4 / 8.1e-4 |
-  | T6 | 1.000 / 0.999 / 0.994 / 0.956 | 1.7e-5 / 9.5e-5 / 2.5e-4 / 4.1e-4 |
-  | Q8 | 1.000 / 1.000 / 0.997 / 0.968 | 1.6e-7 / 4.1e-6 / 4.1e-5 / 4.1e-4 |
-  | Q9 | 1.000 / 1.000 / 0.997 / 0.969 | 2.8e-7 / 4.2e-6 / 4.2e-5 / 4.1e-4 |
-
-- **On distorted meshes Q8 loses an order; Q9 and T6 do not.** On a cantilever mesh of trapezoids that stay trapezoids under refinement, serendipity Q8 falls to energy rate 0.97 against 1.96 for Q9, as Arnold, Boffi and Falk (2002) predict; T6 and the linear elements keep their orders. DOLFINx's serendipity element gives the same Q8 solution on these trapezoids (to 2.3e-11), so the loss belongs to the element space, not to this code. Set-up, table and figure in [`docs/elements.md`](docs/elements.md).
-
-- **Finite plates are not Kirsch plates.** Kt = sxx(0, a) / s0 on the 48 x 80 Q8 mesh (48 x 80 elements per block, 7,680 cells, 46,786 dofs), from `results/plate_with_hole.json`:
-
-  | W/a | 5 | 10 | 20 | 40 |
-  |---|---|---|---|---|
-  | Square plate | 3.360 | 3.086 | 3.022 | 3.006 |
-  | Strip three times as long as it is wide | 3.153 | 3.036 | 3.009 | not run |
-  | Heywood's long-strip fit | 3.140 | 3.032 | 3.008 | 3.002 |
-
-  The mesh is not the cause of the excess over 3: at W/a = 20, refining from 3,058 to 185,730 dofs moves Kt from 3.0240 to 3.0213, and the 48 x 80 value is 1.6e-4 above the finest one. The square plate stays above Heywood's fit because its loaded edges are close to the hole; the long strip is 0.4% above the fit at W/a = 5 and closer at 10 and 20. With Kirsch tractions applied on the boundary instead, Q8 gives Kt = 3.0022 at n = 32.
-
-![Plate with a hole](docs/images/plate_hole_stress.png)
-
-*Left: sxx near the hole at W/a = 20. Middle: sxx along x = 0 against Kirsch. Right: Kt against W/a for the square plate and the long strip, with Heywood's fit.*
-
-- **Nodal stresses at boundaries are the weakest output.** At the inner wall of the cylinder the Q8 16 x 32 hoop stress is off by 0.1% and the radial stress by 0.4%, while the displacements are within 2e-7. These are Gauss-point stresses extrapolated and averaged; superconvergent patch recovery (SPR) cuts the two errors to 4.9e-4 and 7.9e-4. The Zienkiewicz-Zhu error estimate built on it is within 2.6% of the true energy-norm error on the finest meshes of all three test problems, for all six elements ([`docs/recovery.md`](docs/recovery.md)).
+- **Trusses and frames are exact to round-off** (largest error 3.5e-13), and the patch tests pass
+  for T3, Q4, T6 and Q8 on the MacNeal-Harder distorted patch.
+- **Convergence orders match the a priori estimates** on the cantilever, the Lamé cylinder and the
+  plate with a hole. On curved boundaries T6 and Q8 need their mid-side nodes on the arcs to keep
+  the L2 order.
+- **T3 and Q4 lock in both studies; no element is free of both kinds of locking.** At element
+  aspect ratio 8 (two elements through the depth) T3 and Q4 reach 0.059 and 0.143 of the exact tip
+  deflection, T6, Q8 and Q9 0.956 to 0.969, QM6 0.938. In plane strain near nu = 0.5 the u_r(a)
+  error of T3 and Q4 reaches 0.63 and 0.50 at nu = 0.4999. Q8 and Q9 lock volumetrically too,
+  from a small error: theirs grows about 2,500 and 1,500 times from nu = 0.3, tenfold for each
+  tenfold step of 0.5 - nu, to 4.1e-4. QM6 is the only element whose error does not grow there
+  (8.1e-4 from nu = 0.499 on) ([docs/results.md](docs/results.md#locking)).
+- **On distorted meshes Q8 loses an order; Q9 and T6 do not.** On trapezoids that stay trapezoids
+  under refinement, serendipity Q8 falls to energy rate 0.97 against 1.96 for Q9, as Arnold, Boffi
+  and Falk (2002) predict, and DOLFINx's serendipity element gives the same Q8 solution (to
+  2.3e-11), so the loss belongs to the element space ([docs/elements.md](docs/elements.md)).
+- **Finite plates are not Kirsch plates.** Kt of the square plate falls from 3.360 at W/a = 5 to
+  3.006 at W/a = 40; the excess over 3 comes from the finite width, not from the mesh.
+- **Nodal stresses at boundaries are the weakest output.** At the cylinder wall superconvergent
+  patch recovery (SPR) cuts the two errors to 4.9e-4 and 7.9e-4, and the Zienkiewicz-Zhu error
+  estimate built on it is within 2.6% of the true energy-norm error on the finest meshes of all
+  three test problems, for all six elements ([docs/recovery.md](docs/recovery.md)).
 
 ## Method
 
@@ -82,27 +56,15 @@ A linear-static finite element (FE) solver written from scratch in numpy and sci
 
 ## Verification
 
-`tests/test_validation.py` asserts every check. The full table with the finite element value, the reference, the error and the tolerance of each of the 46 rows is in [`results/validation_table.md`](results/validation_table.md); set-ups and the other tests are in [`docs/verification.md`](docs/verification.md). The tolerances on the continuum rows are regression guards set at about 2 to 3 times the discretisation error of the stated mesh. The convergence rates above are the accuracy evidence. The rows marked "reference" compare with a related problem, so their tolerance covers the known difference.
-
-| Case | Quantity | Mesh | Worst error | Tolerance |
-|---|---|---|---:|---:|
-| Pratt truss, tripod (3D) | member forces (scaled), reaction | 13 and 3 bars | 1.8e-15 | 1e-9, 1e-12 |
-| Three-bar truss, unequal areas | bar forces (depend on the area ratio) | 3 bars | 1.3e-16 | 1e-10 |
-| Cantilever, supported and fixed beams, inclined cantilever | deflections, slopes, moments | 1 to 4 beam elements | 3.5e-13 | 1e-10 |
-| Portal frame vs slope-deflection | sway, base moments | 3 beam elements, A x 1e6 | 4.8e-8 | 1.5e-7 |
-| Patch tests T3 / Q4 / T6 / Q8, displacements and edge tractions | stress, displacement | 5 or 10 cells | 3.3e-14 | 1e-10 |
-| Cantilever vs Timoshenko-Goodier | tip deflection Q8 / T6 / Q4 / T3 | 32 x 4, 32 x 4, 64 x 8, 128 x 16 | 1.5e-6 / 1.0e-5 / 7.5e-3 / 1.3e-2 | 3e-5 / 3e-5 / 1.5e-2 / 2e-2 |
-| Cantilever, fully clamped root (reference: Timoshenko-Goodier support) | Q8 tip deflection | Q8 32 x 4 | 1.5e-3 | 3e-3 |
-| Plate with hole, W/a = 20 (reference: infinite plate) | Kt, syy(a, 0) / s0 | Q8 24 x 40 per block | 7.4e-3, 1.7e-2 | 2e-2, 3e-2 |
-| Plate with hole, Kirsch tractions | Kt | Q8 16 x 16 per block | 2.4e-3 | 5e-3 |
-| Lamé cylinder, plane strain | u_r at r = a and r = b | Q8 16 x 32 | 1.6e-7, 1.9e-7 | 1e-6 |
-| Lamé cylinder, plane strain | hoop and radial stress at r = a | Q8 16 x 32 | 1.0e-3, 4.1e-3 | 3e-3, 1e-2 |
-
-Notes:
-
-- The cantilever uses L = 8, D = 1, P = 1, E = 1000, nu = 0.3 (consistent units) and the Timoshenko-Goodier displacements prescribed on x = 0. The reference tip deflection 2.0700 is PL^3/(3EI) = 2.048 plus the shear term 0.022. With every root node fixed instead, the tip is 0.15% below it on the 32 x 4 mesh and 0.081% below on 512 x 64, still falling slowly because of the singular stresses at the clamped corners; the effect of the support itself is at most about 0.08%, not extrapolated.
-- The W/a = 20 plate row uses a coarser mesh than the 48 x 80 sweep: its Kt is 7.4e-4 above the mesh-converged FE value (3.02135 on 96 x 160 per block) and its syy is 5.3e-4 below the mesh-converged one, so most of the 7.4e-3 deviation from 3 is the finite plate, not the mesh.
-- The cylinder uses a = 1, b = 2, p = 1, E = 1000, nu = 0.3.
+`tests/test_validation.py` asserts all 46 closed-form checks. The full table, with the finite
+element value, the reference, the error and the tolerance of each row, and the set-ups are in
+[docs/verification.md](docs/verification.md) (generated into
+[`results/validation_table.md`](results/validation_table.md)). The tolerances on the continuum
+rows are regression guards set at about 2 to 3 times the discretisation error of the stated mesh;
+the convergence rates are the accuracy evidence. The rows marked "reference" compare with a related
+problem (the Timoshenko-Goodier support, an infinite plate), so their tolerance covers the known
+difference. `tests/test_readme_numbers.py` checks the numbers quoted here and in `docs/` against
+the committed `results/*.json`.
 
 ![Deformed shapes](docs/images/deformed_shapes.png)
 
@@ -182,7 +144,8 @@ examples/              scripts behind every JSON file and figure
 tests/                 pytest suite (run in CI); tests/meshes/ Gmsh test meshes
 results/               raw outputs (JSON, Markdown table)
 docs/images/           figures
-docs/verification.md   full verification set-ups, other tests, DOLFINx cross-check
+docs/results.md        result tables, figures and discussion behind the README
+docs/verification.md   full verification table and set-ups, other tests, DOLFINx cross-check
 docs/elements.md       Q9, QM6 and the distorted-mesh study
 docs/recovery.md       patch recovery and the error estimator
 ```
@@ -191,13 +154,13 @@ docs/recovery.md       patch recovery and the error estimator
 
 - Linear, static, small strain, isotropic material only. No dynamics, buckling, plasticity, contact or geometric nonlinearity.
 - 2D continuum only (plus 3D trusses); no 3D solid elements, no shells.
-- Full integration only. Q4 and T3 are over-stiff in bending and lock with elongated elements, and T3, Q4 and T6 lock volumetrically in plane strain near nu = 0.5 (numbers above); QM6 is the one locking-free element. Plane strain is verified at nu = 0.3 only. No B-bar, reduced-integration or mixed elements.
-- Q8 (serendipity) drops to order 1 on meshes of trapezoids (above); only that one kind of distortion is tested.
+- Full integration only. T3 and Q4 lock in bending with elongated elements and in plane strain near nu = 0.5; Q8 and Q9 also lock volumetrically, from a small error, and QM6, the only element whose plane-strain error stays flat near nu = 0.5, is the stiffest of the quadratic and enhanced elements in bending (numbers in [docs/results.md](docs/results.md#locking)). Plane strain is verified at nu = 0.3 only. No B-bar, reduced-integration or mixed elements.
+- Q8 (serendipity) drops to order 1 on meshes of trapezoids ([docs/elements.md](docs/elements.md)); only that one kind of distortion is tested.
 - Euler-Bernoulli frames: no shear deformation, no member releases (hinges), no second-order effects.
 - One element type per mesh. The only mesher is the structured mapped one; unstructured meshes have to come from Gmsh files.
 - Direct sparse solve only (SuperLU with its default ordering). The largest runs here (185,730 to 264,450 dofs) take 16 to 22 s each; much larger models would need a sparse Cholesky factorisation or an iterative solver.
 - `Solution.nodal_stress` is Gauss-point extrapolation plus averaging; SPR and the ZZ error estimator are separate (`femsolver/recovery.py`) and drive no adaptive refinement.
-- The T6 L2 rate at the finest cantilever mesh was not separated from round-off in the solve (see above).
+- The T6 L2 rate at the finest cantilever mesh was not separated from round-off in the solve ([docs/results.md](docs/results.md#convergence)).
 
 ## Data sources and licences
 

@@ -52,12 +52,14 @@ finest meshes.
 - **The linear elements keep order 1.** QM6 keeps its order but loses most of its advantage
   over Q4: on rectangles its incompatible modes represent the bending of the beam, on trapezoids
   they do so only in part, so its error at ny = 32 moves close to that of Q4.
-- The T6 L2 rate on rectangles (3.52) is above theory for the same reason as in the README:
+- The T6 L2 rate on rectangles (3.52) is above theory for the same reason as on the cantilever in [results.md](results.md#convergence):
   the fit is on ny = 8 to 32, before the asymptotic range.
 
 ## Locking
 
 The two locking studies of `results/locking.json`, run for QM6 and Q9 with the same set-ups,
-are in the README table. QM6 removes both kinds of Q4 locking: at element aspect ratio 8 its
+are in the table of [results.md](results.md#locking), with the reading per element and per
+kind of locking. QM6 removes most of both kinds of Q4 locking: at element aspect ratio 8 its
 tip deflection is 0.938 of the exact one where Q4 gives 0.143, and at nu = 0.4999 its error in
-u_r(a) is 8.1e-4 where Q4's is 0.50. Q9 behaves like Q8.
+u_r(a) is 8.1e-4 where Q4's is 0.50. Q9 behaves like Q8: both lose little in bending, and both
+lock volumetrically from a small error.
