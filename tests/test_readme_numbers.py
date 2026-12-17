@@ -270,12 +270,12 @@ def locking_claims() -> tuple[list[str], list[str]]:
     assert all(fixed(e9["QM6"] / e9[e], 0) == "2" for e in quad)  # "about twice"
     readme = [
         f"T3 and Q4 reach {fixed(t8['T3'], 3)} and {fixed(t8['Q4'], 3)} of the exact tip deflection",
-        f"T6, Q8 and Q9 {fixed(min(t8[e] for e in quad), 3)} to {fixed(max(t8[e] for e in quad), 3)}, "
-        f"QM6 {fixed(t8['QM6'], 3)}",
+        f"T6, Q8 and Q9 reach {fixed(min(t8[e] for e in quad), 3)} to "
+        f"{fixed(max(t8[e] for e in quad), 3)}, QM6 {fixed(t8['QM6'], 3)}",
         f"error of T3 and Q4 reaches {fixed(e9['T3'], 2)} and {fixed(e9['Q4'], 2)} at nu = 0.4999",
-        f"grows about {_hundreds(grow['Q8'])} and {_hundreds(grow['Q9'])} times from nu = 0.3, "
-        f"tenfold for each tenfold step of 0.5 - nu, to {sci(e9['Q8'])}",
-        f"({sci(err['QM6'][0.499])} from nu = 0.499 on)",
+        f"grows tenfold for each tenfold step of 0.5 - nu, to {sci(e9['Q8'])} at nu = 0.4999, about "
+        f"{_hundreds(grow['Q8'])} and {_hundreds(grow['Q9'])} times their error at nu = 0.3",
+        f"Only QM6's error stops growing: {sci(err['QM6'][0.499])} from nu = 0.499 on",
     ]
     q89 = [x for e in ("Q8", "Q9") for x in step[e]]
     results = [
@@ -444,9 +444,13 @@ def test_readme_summarises_the_recovery_results():
     d = load("error_estimator")
     q8 = next(r for r in d["lame_inner_wall"]["rows"] if r["element"] == "Q8")
     assert readme_recovery_claim(d) in README
-    assert (
-        f"cuts the two errors to {sci(q8['hoop_error_rel_spr'])} and {sci(q8['radial_error_rel_spr'])}"
-    ) in README
+    assert "16 x 32 cells" in d["lame_inner_wall"]["description"]
+    assert flat(
+        f"(Q8, 16 x 32 cells), Gauss-point extrapolation leaves hoop and radial stress errors of "
+        f"{sci(q8['hoop_error_rel_extrapolated'])} and {sci(q8['radial_error_rel_extrapolated'])}; "
+        f"superconvergent patch recovery (SPR) cuts them to {sci(q8['hoop_error_rel_spr'])} and "
+        f"{sci(q8['radial_error_rel_spr'])}"
+    ) in flat(README)
 
 
 def dolfinx_claims() -> tuple[list[str], list[str]]:

@@ -27,23 +27,28 @@ Tables, figures and the full discussion: [docs/results.md](docs/results.md).
 - **Convergence orders match the a priori estimates** on the cantilever, the Lamé cylinder and the
   plate with a hole. On curved boundaries T6 and Q8 need their mid-side nodes on the arcs to keep
   the L2 order.
-- **T3 and Q4 lock in both studies; no element is free of both kinds of locking.** At element
-  aspect ratio 8 (two elements through the depth) T3 and Q4 reach 0.059 and 0.143 of the exact tip
-  deflection, T6, Q8 and Q9 0.956 to 0.969, QM6 0.938. In plane strain near nu = 0.5 the u_r(a)
-  error of T3 and Q4 reaches 0.63 and 0.50 at nu = 0.4999. Q8 and Q9 lock volumetrically too,
-  from a small error: theirs grows about 2,500 and 1,500 times from nu = 0.3, tenfold for each
-  tenfold step of 0.5 - nu, to 4.1e-4. QM6 is the only element whose error does not grow there
-  (8.1e-4 from nu = 0.499 on) ([docs/results.md](docs/results.md#locking)).
+- **T3 and Q4 lock in both studies; no element is free of both kinds of locking**
+  ([docs/results.md](docs/results.md#locking)).
+  - *Shear locking* (bending, element aspect ratio 8, two elements through the depth): T3 and Q4
+    reach 0.059 and 0.143 of the exact tip deflection; T6, Q8 and Q9 reach 0.956 to 0.969, QM6
+    0.938.
+  - *Volumetric locking* (plane-strain Lamé cylinder, error of u_r(a) as nu approaches 0.5): the
+    error of T3 and Q4 reaches 0.63 and 0.50 at nu = 0.4999. Q8 and Q9 start from a small error,
+    but it grows tenfold for each tenfold step of 0.5 - nu, to 4.1e-4 at nu = 0.4999, about 2,500
+    and 1,500 times their error at nu = 0.3. Only QM6's error stops growing: 8.1e-4 from
+    nu = 0.499 on.
 - **On distorted meshes Q8 loses an order; Q9 and T6 do not.** On trapezoids that stay trapezoids
   under refinement, serendipity Q8 falls to energy rate 0.97 against 1.96 for Q9, as Arnold, Boffi
   and Falk (2002) predict, and DOLFINx's serendipity element gives the same Q8 solution (to
   2.3e-11), so the loss belongs to the element space ([docs/elements.md](docs/elements.md)).
 - **Finite plates are not Kirsch plates.** Kt of the square plate falls from 3.360 at W/a = 5 to
   3.006 at W/a = 40; the excess over 3 comes from the finite width, not from the mesh.
-- **Nodal stresses at boundaries are the weakest output.** At the cylinder wall superconvergent
-  patch recovery (SPR) cuts the two errors to 4.9e-4 and 7.9e-4, and the Zienkiewicz-Zhu error
-  estimate built on it is within 2.6% of the true energy-norm error on the finest meshes of all
-  three test problems, for all six elements ([docs/recovery.md](docs/recovery.md)).
+- **Nodal stresses at boundaries are the weakest output.** At the inner wall of the Lamé cylinder
+  (Q8, 16 x 32 cells), Gauss-point extrapolation leaves hoop and radial stress errors of 1.0e-3
+  and 4.1e-3; superconvergent patch recovery (SPR) cuts them to 4.9e-4 and 7.9e-4. The
+  Zienkiewicz-Zhu error estimate built on SPR is within 2.6% of the true energy-norm error on the
+  finest meshes of all three test problems, for all six elements
+  ([docs/recovery.md](docs/recovery.md)).
 
 ## Method
 
