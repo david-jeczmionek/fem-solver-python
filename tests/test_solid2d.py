@@ -1,8 +1,11 @@
 import numpy as np
 import pytest
+import scipy.sparse as sp
+from scipy.sparse.linalg import splu
 
 import femsolver as fs
 from femsolver import mesh as fm
+from femsolver import problems, solver
 
 ELEMS = ["T3", "Q4", "QM6", "T6", "Q8", "Q9"]
 MAT = fs.plane_stress(200e3, 0.3, thickness=2.0)
@@ -121,6 +124,108 @@ def test_free_body_with_balanced_tractions_raises(el):
     f = model.traction_load(m.edges_where(lambda x: np.isclose(x[:, 0], 4.0)), (1.0, 0.0))
     bc = fs.Dirichlet().add(model.dofs(m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0)), "x"))
     with pytest.raises(fs.SingularStiffnessError):
+        model.solve(f, bc)
+
+
+# ---- singularity checks: ill-conditioned but well-posed systems must solve, mechanisms must not
+# Plane strain near nu = 0.5 (cantilever, nx x ny cells): the relative residual of these reached
+# 1e-6 although their normwise backward error is at round-off, and the old checks rejected them.
+NEAR_INCOMPRESSIBLE = [("Q8", 200, 20, 0.4999), ("Q8", 40, 4, 0.49999), ("QM6", 80, 8, 0.499999)]
+
+
+def _reduced(problem):
+    """(K, K_ff, free dofs) of a cantilever problem, whose root nodes are fixed in x and y."""
+    m, model = problem.mesh, problem.model
+    root = m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0))
+    fixed = np.concatenate([model.dofs(root, "x"), model.dofs(root, "y")])
+    free = np.setdiff1d(np.arange(model.n_dofs), fixed)
+    K = model.stiffness().tocsr()
+    return K, K[free][:, free].tocsc(), free
+
+
+@pytest.mark.parametrize("clamp", ["exact", "full"])
+@pytest.mark.parametrize("el,nx,ny,nu", NEAR_INCOMPRESSIBLE)
+def test_near_incompressible_plane_strain_solves(el, nx, ny, nu, clamp):
+    mat = fs.plane_strain(problems.E_REF, nu)
+    pr = problems.cantilever(el, ny, nx=nx, material=mat, clamp=clamp)
+    sol = pr.solution
+    K, Kff, free = _reduced(pr)
+    assert solver.condition_estimate(Kff, splu(Kff)) < 0.01 * solver.MAX_CONDITION
+    # the free equations hold to round-off relative to ||K|| ||u||
+    u = sol.u_flat
+    residual = np.abs((K @ u - sol.load)[free]).max()
+    assert residual < 1e-14 * abs(K).sum(axis=1).max() * np.abs(u).max()
+
+
+def test_plane_strain_at_nu_0_4999999_solves():
+    """Condition number about 3e13: the old random-vector probe rejected it, but the system is
+    well-posed and the condition estimate stays an order of magnitude below the limit."""
+    mat = fs.plane_strain(problems.E_REF, 0.4999999)
+    pr = problems.cantilever("Q8", 8, nx=80, material=mat)
+    _, Kff, _ = _reduced(pr)
+    assert 1e13 < solver.condition_estimate(Kff, splu(Kff)) < 0.1 * solver.MAX_CONDITION
+
+
+@pytest.mark.parametrize("el", ["Q8", "QM6"])
+def test_near_incompressible_free_body_still_raises(el):
+    """A real mechanism at nu = 0.499999: only u_x fixed at the root, so the bar can slide in y."""
+    mat = fs.plane_strain(problems.E_REF, 0.499999)
+    m = fm.rectangle(8.0, 1.0, 80, 8, el, origin=(0.0, -0.5))
+    model = fs.Solid2D(m, mat)
+    f = model.traction_load(m.edges_where(lambda x: np.isclose(x[:, 0], 8.0)), (1.0, 0.0))
+    bc = fs.Dirichlet().add(model.dofs(m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0)), "x"))
+    with pytest.raises(fs.SingularStiffnessError, match="condition number estimate"):
+        model.solve(f, bc)
+
+
+def test_collinear_truss_whose_zero_pivot_is_lost_to_round_off_raises():
+    """Two collinear bars, rotated so that the zero transverse stiffness of the middle node is
+    not exactly zero in floating point: the LU factorises, the condition estimate catches it."""
+    c, s = np.cos(0.3), np.sin(0.3)
+    nodes = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]) @ np.array([[c, -s], [s, c]]).T
+    truss = fs.Truss(nodes, [[0, 1], [1, 2]], 1.0, 1.0)
+    with pytest.raises(fs.SingularStiffnessError, match="condition number estimate"):
+        truss.solve({1: (-s, c)}, {0: (True, True), 2: (True, True)})
+
+
+def test_condition_estimate_against_the_exact_condition_number():
+    rng = np.random.default_rng(1)
+    a = rng.standard_normal((30, 30))
+    K = sp.csc_matrix(a @ a.T + 30 * np.eye(30))
+    est = solver.condition_estimate(K, splu(K))
+    exact = np.linalg.cond(K.toarray(), 1)
+    assert exact / 3 <= est <= exact * (1 + 1e-12)  # a lower bound, within a small factor
+    assert solver.condition_estimate(K, splu(K)) == est  # deterministic
+
+
+def test_backward_error_is_round_off_for_an_lu_solve_and_large_for_a_wrong_one():
+    rng = np.random.default_rng(2)
+    a = rng.standard_normal((40, 40))
+    K = sp.csc_matrix(a @ a.T + np.eye(40))
+    b = rng.standard_normal(40)
+    u = splu(K).solve(b)
+    assert solver.backward_error(K, u, b) < 1e-15
+    assert solver.backward_error(K, u * (1 + 1e-6), b) > 1e-8
+    assert solver.backward_error(K, np.zeros(40), np.zeros(40)) == 0.0
+
+
+def test_a_solve_that_is_not_backward_stable_raises(monkeypatch):
+    """The backward-error check is the last line: a broken factorisation must not pass."""
+
+    class Noisy:
+        def __init__(self, lu):
+            self.lu = lu
+
+        def solve(self, b, trans="N"):
+            return self.lu.solve(b, trans=trans) * (1 + 1e-6)
+
+    monkeypatch.setattr(solver, "splu", lambda A: Noisy(splu(A)))
+    m = fm.rectangle(4.0, 1.0, 8, 2, "Q4")
+    model = fs.Solid2D(m, MAT)
+    f = model.traction_load(m.edges_where(lambda x: np.isclose(x[:, 0], 4.0)), (0.0, 1.0))
+    root = m.nodes_where(lambda x: np.isclose(x[:, 0], 0.0))
+    bc = fs.Dirichlet().add(model.dofs(root, "x")).add(model.dofs(root, "y"))
+    with pytest.raises(fs.SingularStiffnessError, match="not backward stable"):
         model.solve(f, bc)
 
 

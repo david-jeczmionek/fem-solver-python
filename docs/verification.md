@@ -100,7 +100,9 @@ accuracy evidence. The rows for trusses, beams and patch tests are checked to ro
 Besides the rows above, `make test` covers quadrature exactness, shape-function partition of unity, Kronecker
 property and finite-difference derivatives, stiffness symmetry and exactly three zero eigenvalues
 per element, rigid-body motion stress-free, load resultants, reaction balance (force and moment),
-singular-stiffness detection (mechanisms, free bodies, roller-only supports), frame diagrams
+singular-stiffness detection (mechanisms, free bodies, roller-only supports, a collinear truss
+whose zero pivot is lost to round-off, a free body at nu = 0.499999) next to near-incompressible
+plane strain that must still solve (nu = 0.4999 to 0.4999999), frame diagrams
 (V = dM/dx, zero end moments at pins, member-load variants), input validation, rotation invariance
 of a 3D truss, self-consistency of the analytical solutions (strain from the displacement field
 equals compliance times stress, zero divergence, boundary conditions), absolute values of the

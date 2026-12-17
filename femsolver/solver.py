@@ -4,7 +4,17 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import splu
+from scipy.sparse.linalg import LinearOperator, onenormest, splu
+
+EPS = np.finfo(float).eps
+# A reduced stiffness whose estimated 1-norm condition number exceeds MAX_CONDITION is
+# singular to working precision (reciprocal condition number below 10 EPS): its solution
+# keeps no reliable digit. The mechanisms and free bodies of the tests give estimates of 6e16 to
+# 5e17 (14 to 110 / EPS); plane strain at nu = 0.4999999, Q8, gives about 3e13 (0.008 / EPS).
+MAX_CONDITION = 0.1 / EPS
+# SuperLU with partial pivoting is backward stable: the normwise backward error of its solution
+# is a small multiple of EPS. A much larger one means the factorisation broke down.
+MAX_BACKWARD_ERROR = 1e-10
 
 
 class SingularStiffnessError(RuntimeError):
@@ -63,6 +73,27 @@ class Dirichlet:
         return len(self._values)
 
 
+def condition_estimate(K: sp.spmatrix, lu) -> float:
+    """Estimate of the 1-norm condition number ``||K||_1 ||K^-1||_1`` from LU factors of K.
+
+    ``||K^-1||_1`` comes from Hager's estimator (``onenormest`` with one column, which makes it
+    deterministic) applied to solves with the factors; it is a lower bound, in practice within
+    a small factor of the true value.
+    """
+    n = K.shape[0]
+    inverse = LinearOperator(
+        (n, n), matvec=lu.solve, rmatvec=lambda x: lu.solve(x, trans="T"), dtype=float
+    )
+    return float(abs(K).sum(axis=0).max() * onenormest(inverse, t=1))
+
+
+def backward_error(K: sp.spmatrix, u: np.ndarray, b: np.ndarray) -> float:
+    """Normwise backward error ``||K u - b|| / (||K|| ||u|| + ||b||)`` (infinity norms)."""
+    denominator = abs(K).sum(axis=1).max() * np.abs(u).max(initial=0.0) + np.abs(b).max(initial=0.0)
+    residual = np.abs(K @ u - b).max(initial=0.0)
+    return float(residual / denominator) if denominator > 0 else float(residual)
+
+
 def solve_linear(K: sp.spmatrix, f: np.ndarray, bc: Dirichlet) -> tuple[np.ndarray, np.ndarray]:
     """Solve K u = f with prescribed dofs by partitioning into free (f) and constrained (c).
 
@@ -70,6 +101,13 @@ def solve_linear(K: sp.spmatrix, f: np.ndarray, bc: Dirichlet) -> tuple[np.ndarr
 
     Partitioning keeps K_ff symmetric positive definite and returns reactions
     directly, which a penalty or row-replacement approach would not.
+
+    A singular K_ff raises ``SingularStiffnessError``. The test is structural, not on the
+    load: an exactly zero pivot, or a condition number estimate above ``MAX_CONDITION``, so a
+    rigid-body mode or mechanism that the load does not excite is found too. The residual is
+    judged as a normwise backward error, which stays at round-off for ill-conditioned but
+    well-posed systems such as plane strain close to nu = 0.5; a residual relative to the
+    right-hand side alone would grow with the condition number and reject them.
     """
     n = K.shape[0]
     K = sp.csr_matrix(K)
@@ -90,22 +128,19 @@ def solve_linear(K: sp.spmatrix, f: np.ndarray, bc: Dirichlet) -> tuple[np.ndarr
             raise SingularStiffnessError(msg) from exc
         if not np.all(np.isfinite(uf)):
             raise SingularStiffnessError(msg)
-        # A near-singular K_ff (e.g. a hinged 4-bar truss) can factorise without
-        # an error but give a residual far above round-off.
-        res = Kff @ uf - rhs
-        scale = max(np.linalg.norm(rhs), 1e-300)
-        if np.linalg.norm(res) > 1e-6 * scale:
+        # A mechanism whose zero pivot is lost to round-off factorises without an error;
+        # its condition number is then of order 1 / EPS, far above any well-posed model.
+        kappa = condition_estimate(Kff, lu)
+        if not kappa <= MAX_CONDITION:  # also catches a non-finite estimate
             raise SingularStiffnessError(
-                "stiffness matrix is numerically singular (large solve residual)"
+                f"stiffness matrix is singular to working precision (condition number estimate "
+                f"{kappa:.1e}): the structure is a mechanism or under-supported"
             )
-        # A load that does not excite a rigid-body mode gives a consistent
-        # right-hand side, so the residual above cannot see the mode. Solving
-        # with a random vector r as the exact solution (rhs = K r) can: for a
-        # non-singular K_ff the solve returns r, for a singular one it does not.
-        r = np.random.default_rng(0).standard_normal(Kff.shape[0])
-        if np.linalg.norm(lu.solve(Kff @ r) - r) > 1e-6 * np.linalg.norm(r):
+        eta = backward_error(Kff, uf, rhs)
+        if eta > MAX_BACKWARD_ERROR:
             raise SingularStiffnessError(
-                "stiffness matrix is singular: a rigid-body mode is not restrained"
+                f"the solve is not backward stable (backward error {eta:.1e}): the stiffness "
+                "matrix is numerically singular"
             )
         u[free] = uf
     reactions = K @ u - f
