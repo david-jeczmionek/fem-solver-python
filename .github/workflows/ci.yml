@@ -7,11 +7,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The versions the suite was run on locally: 3.11 (project venv) and 3.12 (the
+        # dolfinx/dolfinx:v0.10.0 image). 3.13 is left out until it has been run.
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install
@@ -19,6 +25,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
       - name: Lint
+        if: matrix.python-version == '3.11'
         run: |
           ruff check .
           ruff format --check .

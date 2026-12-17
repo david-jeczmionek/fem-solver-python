@@ -74,7 +74,7 @@ the committed `results/*.json`.
 
 Needs Python 3.11 or newer (`python3 --version`; many systems still ship an older `python3`), about
 200 MB of disk for the virtual environment, no GPU, no credentials and no downloads besides the pip
-packages. Tested on macOS (Apple M3 Pro) and in CI on Ubuntu.
+packages. Tested on macOS (Apple M3 Pro) with Python 3.11 and 3.12; CI runs both on Ubuntu.
 
 ```bash
 git clone https://github.com/david-jeczmionek/fem-solver-python.git
